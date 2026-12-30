@@ -80,6 +80,25 @@ Hạn mức mặc định mỗi Chrome mỗi ngày: 10 bài và bình luận, 30
 
 **Tự trả lời trên Trang**: đặt giọng, tài liệu và khung giờ ở phần **Cách trả lời theo từng Trang** trước, rồi bấm **Bật tự trả lời**. Mỗi vòng dùng 2 lượt AI: một lượt chỉ soạn, một lượt chỉ gửi. Câu có số tiền, link hoặc số điện thoại thì luôn phải duyệt. AI được dặn để lại cả câu khiếu nại và câu nó không chắc. Khi đã bật, câu trả lời lên Trang công khai mà không hỏi lại. Bấm **Tắt tự trả lời** là gỡ cả hai việc.
 
+## Tin nhắn của nick cá nhân
+
+Mặc định tắt. Khách nhắn vào **Trang** thì dùng chatbot Messenger có sẵn của Javis, phần này chỉ lo tin nhắn tới **nick cá nhân**.
+
+1. Tab **Tin nhắn**, phần **Nick nào nhận tin nhắn**: bấm **Bật** ở Chrome đang đăng nhập nick đó. Mở mục bên dưới để chọn đọc của ai (mọi người hay chỉ người lạ ở mục Tin nhắn đang chờ), bao lâu một lần, giờ trực, số câu trả lời mỗi người mỗi ngày.
+2. Đặt trợ lý, giọng và tài liệu cho nick ở tab **Tổng quan**. Lời dặn riêng viết ở tab **Chỉnh sửa**, mục Trả lời tin nhắn.
+3. Có tin mới thì bấm **AI soạn câu trả lời** (1 lượt AI cho tối đa 20 cuộc chat). AI đọc đoạn chat trước rồi mới viết. Chuyện riêng, vay mượn, mã xác thực thì AI để lại cho bạn.
+4. Sửa, bấm **Duyệt**, rồi **Trả lời lần lượt**: Chrome mở đúng cuộc chat, điền sẵn, **bạn bấm gửi**. Người lạ thì Facebook hỏi Chấp nhận trước, nút đó cũng do bạn bấm.
+
+Plugin không tự gửi tin nào. Mỗi lần đọc mở tối đa 6 cuộc chat, chỉ những cuộc có tin mới mà câu cuối là của khách. Nhóm chat thì bỏ qua, nội dung không rời khỏi trình duyệt.
+
+Ba điều nên biết:
+
+- Mở một cuộc chat có thể làm người kia thấy **Đã xem**. Người thân, bạn bè thì bấm **Không đọc người này**, từ đó Chrome không mở cuộc chat đó nữa.
+- Đoạn chat bạn bấm soạn được gửi cho AI. Số điện thoại, email, link, số tài khoản, mã xác thực được che trước khi lưu. Trả lời xong là xoá nội dung, chưa trả lời thì xoá sau 14 ngày, và có nút xoá hết.
+- Messenger đòi mã PIN thì mở facebook.com/messages trên Chrome đó và tự nhập một lần. Plugin không đọc, không nhập mã.
+
+Cuộc nào báo "chưa chắc là chat riêng" thì mở mục **Không đọc**, bấm **Đây là khách, cứ đọc**.
+
 ## Câu lệnh mẫu trong khung chat
 
 - "Tìm bài viral về xe tải nhẹ trên TikTok, chọn 5 bài mạnh nhất, nói vì sao viral."
@@ -93,6 +112,8 @@ Hạn mức mặc định mỗi Chrome mỗi ngày: 10 bài và bình luận, 30
 - "Phân tích các lượt quét mới, rút nhu cầu và nỗi đau của khách vào Brain."
 - "Lọc khách tiềm năng từ lượt quét mới nhất." Kết quả nằm ở tab Khách tiềm năng.
 - "Xem bình luận mới và soạn câu trả lời." Duyệt ở tab Bình luận, rồi nhắn "gửi các câu đã duyệt".
+- "Xem tin nhắn mới của nick, soạn câu trả lời cho anh duyệt."
+- "Đăng bài này vào danh mục Xe tải, bên dưới có 3 bình luận: bảng giá, địa chỉ, câu hỏi hay gặp."
 - "Theo dõi bình luận bài này: <link>."
 - "Đọc lời thoại video YouTube này trong kho, phân tích cấu trúc."
 - "Mỗi ngày soi trang đối thủ này một lần: <link>."
@@ -110,6 +131,14 @@ Tab **Cài đặt**, bấm **Kiểm tra 7 nền tảng**. Sau vài phút, mỗi 
 1. Tab **Đăng bài**: viết, hoặc bấm **Chọn bài trên Trang để chia sẻ** để lấy link một bài Fanpage. Ảnh và video chọn từ máy (tối đa 30 MB mỗi tệp) hoặc lấy trong Brain.
 2. Chọn nơi: **Fanpage** thì lưu thành nháp, xem lại rồi bấm **Đăng lên Trang** (1 lượt AI, có hỏi lại). **Nhóm** và **trang cá nhân** thì vào hàng Làm lần lượt.
 3. Danh mục nhóm: bấm **Lấy các nhóm nick này đã vào**, đánh dấu nhóm cần dùng, đặt tên rồi lưu. Mỗi danh mục tối đa 20 nhóm.
+
+**Bình luận viết sẵn dưới bài**: bấm **Thêm bình luận dưới bài**, tối đa 5 câu, theo thứ tự 1, 2, 3.
+
+- Bài trên Trang: Javis gửi lần lượt ngay sau khi bài lên. Bài hẹn giờ thì đợi bài lên rồi bấm **Gửi bình luận dưới bài** (1 lượt AI).
+- Bài nhóm và trang cá nhân: bạn bấm Đăng xong, Chrome mở lại đúng bài, điền từng câu, bạn bấm gửi; hết các câu mới sang nhóm kế. Các bình luận này tính vào hạn mức câu trả lời, không ăn vào số bài mỗi ngày.
+- Bài phải chờ quản trị nhóm duyệt, hoặc không lấy được link: các câu vẫn được giữ, bấm **Dán link bài để bình luận tiếp** khi bài đã lên.
+
+Dán cùng một câu có link vào nhiều nhóm liên tiếp thì dễ bị coi là spam, nên viết khác nhau một chút.
 
 Nhắn cũng được: "đăng bài này vào danh mục Nhóm xe tải, 8 giờ sáng mai". Tới giờ, biểu tượng extension hiện số việc chờ.
 

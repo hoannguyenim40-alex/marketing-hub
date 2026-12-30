@@ -117,6 +117,123 @@ async def chay(tam: Path):
     ok("trang có dấu tiếng Việt", "Hướng nội dung" in trang)
 
 
+async def tin_nhan(tam: Path):
+    """Tin nhắn nick cá nhân và bình luận viết sẵn dưới bài."""
+    brain = tam / "Não"
+    brain.mkdir()
+    ctx, moi = Ctx(tam / "kho", brain), plugin.EXT_VERSION
+    plugin.register(ctx)
+
+    async def bam(action, **b):
+        return await goi_trang(ctx, "action", {"action": action, **b})
+
+    async def ghep(ten, so, ban):
+        t = (await goi_trang(ctx, "api/pair", {"code": (await bam("code"))["code"], "name": ten, "install": f"{so:08d}-0000-4000-8000-000000000000"}))["token"]
+        await goi_trang(ctx, "api/state", {"v": ban}, t)
+        return t
+    await bam("brain", brain=str(brain))
+    a, cu = await ghep("Nick A", 1, moi), await ghep("Nick cũ", 2, "1.10.4")
+    bat = {"on": True, "scope": "all", "every": "0.25", "from": 0, "to": 24, "most": 2}
+    ok("extension cũ thì chưa bật được tin nhắn", "cập nhật" in (await bam("msg_set", name="Nick cũ", **bat)).get("error", ""))
+    ok("mặc định tắt", not (await goi_trang(ctx, "data"))["msg"]["Nick A"]["on"] and not (await goi_trang(ctx, "api/state", {"v": moi}, a))["waiting"])
+    ok("bật cho một nick", (await bam("msg_set", name="Nick A", **bat)).get("ok"))
+    ok("chỉ đúng Chrome đó nhận việc", not (await goi_trang(ctx, "api/next", {"v": "1.10.4"}, cu))["job"])
+
+    async def doc(chats=(), closed=()):
+        await bam("msg_now")
+        j = (await goi_trang(ctx, "api/next", {"v": moi}, a))["job"]
+        await goi_trang(ctx, "api/result", {"job": j["id"], "items": [], "me": {"in": True, "name": "Tôi"}, "chats": list(chats), "closed": list(closed), "v": moi}, a)
+        return j, await goi_trang(ctx, "data")
+
+    def cuoc(so, *cau, kind="one", **k):
+        return {"path": f"/messages/t/{so}", "who": f"Khách {so}", "kind": kind, "snip": f"{so}ab", "lines": [{"me": m, "text": t} for m, t in cau], **k}
+    rieng = "SĐT 0987.654.321, STK 19034567890123, mail a@b.vn, https://x.vn/a, mật khẩu là abc123, giá 350.000.000đ"
+    j, d = await doc([cuoc(111, (False, rieng)), cuoc(222, (False, "BÍ MẬT NHÓM"), kind="group"), cuoc(333, (False, "a"), (True, "đã trả lời")), {"path": "https://xau.vn/t/1", "kind": "one", "lines": [{"text": "x"}]}, cuoc(444, (False, "alo"), kind="la")])
+    chu = json.dumps(d, ensure_ascii=False)
+    ok("chỉ nhận chat riêng mà câu cuối là của khách", [c["who"] for c in d["chats"]] == ["Khách 111"], d["chats"])
+    ok("che số điện thoại, tài khoản, mail, link, mật khẩu; giữ giá tiền", not re.search(r"0987|19034|a@b|x\.vn|abc123", chu) and "350.000.000" in chu, d["chats"])
+    ok("nội dung nhóm không vào kho", "BÍ MẬT" not in chu and {c["status"] for c in d["chats_off"]} == {"group", "unclear"}, d["chats_off"])
+    so = d["chats"][0]["id"]
+    T = ctx.tools["mkt_messages"]
+    ok("AI chỉ soạn, không có lệnh gửi", "ERROR" in await T({"op": "send", "chat": so}, ctx) and '"ok": true' in await T({"op": "suggest", "chat": so, "message": "Dạ giá 350 triệu ạ"}, ctx))
+    ok("câu có số tiền được nhắc kiểm lại", (await goi_trang(ctx, "data"))["chats"][0]["risky"])
+    await bam("chat_approve", id=so, reply="Dạ giá 350 triệu ạ")
+    st_cu, st_a = await goi_trang(ctx, "api/state", {"v": "1.10.4"}, cu), await goi_trang(ctx, "api/state", {"v": moi}, a)
+    ok("việc nhắn chỉ tới đúng nick", not st_cu["groups"] and [g["kind"] for g in st_a["groups"]] == ["message"] and st_a["groups"][0]["group_url"] == "https://www.facebook.com/messages/t/111", st_a["groups"])
+    _, d = await doc([cuoc(111, (False, rieng), (False, "thôi ạ"))])
+    ok("khách nhắn thêm: bỏ câu soạn cũ", not d["tasks"] and d["chats"][0]["status"] == "new" and not d["chats"][0]["reply"], d["chats"])
+    for lan in range(2):
+        await bam("chat_approve", id=so, reply=f"câu {lan}")
+        t = (await goi_trang(ctx, "api/state", {"v": moi}, a))["groups"][0]
+        await goi_trang(ctx, "api/group-done", {"id": t["id"], "done": True, "v": moi}, a)
+        d = await goi_trang(ctx, "data")
+        ok("gửi xong thì xoá nội dung", not d["chats"] and "câu " + str(lan) not in json.dumps(kho(ctx, "SELECT message, quote FROM group_tasks") + kho(ctx, "SELECT history, reply FROM chats"), ensure_ascii=False))
+        if not lan:
+            await doc([cuoc(111, (True, "câu 0"), (False, "còn màu khác không"))])
+    j, _ = await doc()
+    ok("đủ 2 câu trong ngày thì thôi mở người này; nhóm cũng không mở", {"111", "222"} <= set(j["msg"]["skip"]), j["msg"])
+    await doc([cuoc(555, (False, "hỏi"))])
+    _, d = await doc(closed=["555"])
+    ok("chủ tự trả lời trên điện thoại thì đóng", not d["chats"], d["chats"])
+    await bam("rename", id=next(x["id"] for x in d["devices"] if x["name"] == "Nick A"), name="Nick bán hàng")
+    d = await goi_trang(ctx, "data")
+    ok("đổi tên nick vẫn giữ cài đặt", d["msg"]["Nick bán hàng"]["on"] and all(c["chrome"] == "Nick bán hàng" for c in d["chats_off"]))
+    await bam("msg_set", name="Nick bán hàng", **{**bat, "on": False})
+    ok("tắt là hết việc", not (await goi_trang(ctx, "api/state", {"v": moi}, a))["waiting"] and not (await goi_trang(ctx, "api/next", {"v": moi}, a))["job"])
+
+    # bình luận viết sẵn dưới bài trên Trang: gửi qua công cụ Facebook giả
+    gui, loi = [], {}
+
+    async def call_tool(ten, args):
+        if ten == "fb_page_post":
+            return json.dumps({"ok": True, "post_id": "12345678_999"})
+        if ten == "fb_page_posts":
+            return json.dumps({"data": [{"id": "12345678_1", "message": "Bài khác"}, {"id": "12345678_2", "message": "Bài  hẹn giờ, nội dung dài"}]})
+        if ten == "fb_page_reply" and loi.get(len(gui)):
+            return loi.pop(len(gui))
+        gui.append((args["post_id"], args["message"]))
+        return json.dumps({"ok": True, "reply_id": "1"})
+    ctx.call_tool, P, ngu = call_tool, ctx.tools["mkt_post"], asyncio.sleep
+    plugin.asyncio = types.SimpleNamespace(**{**vars(asyncio), "sleep": lambda s: ngu(0)})
+
+    async def len_trang(**k):
+        i = json.loads(await P({"op": "draft", "message": "Bài mới", "comments": ["một", " ", "hai", "ba"], **k}, ctx))["draft"]
+        return i, await P({"op": "publish", "draft": i, "confirm": True}, ctx)
+    i, r = await len_trang()
+    ok("bài lên rồi gửi bình luận đúng thứ tự 1, 2, 3", gui == [("12345678_999", x) for x in ("một", "hai", "ba")], [gui, r])
+    ok("gọi lại không gửi trùng", "ERROR" in await P({"op": "chain", "draft": i, "confirm": True}, ctx) and len(gui) == 3)
+    ok("chưa xác nhận thì không gửi", "xác nhận" in await P({"op": "chain", "draft": i}, ctx))
+    gui.clear()
+    loi[1] = "ERROR: (#200) Permissions error"
+    i, r = await len_trang()
+    d = next(x for x in (await goi_trang(ctx, "data"))["drafts"] if x["id"] == i)
+    ok("Facebook từ chối câu 2: dừng, giữ lại để gửi tiếp", [x[1] for x in gui] == ["một"] and d["followed"] == 1, [gui, d, r])
+    await P({"op": "chain", "draft": i, "confirm": True}, ctx)
+    ok("gửi tiếp từ câu 2", [x[1] for x in gui] == ["một", "hai", "ba"], gui)
+    gui.clear()
+    loi[1] = "ERROR: timeout"
+    i, r = await len_trang()
+    await P({"op": "chain", "draft": i, "confirm": True}, ctx)
+    ok("mất mạng giữa chừng: không gửi lại câu có thể đã lên", "có thể đã lên" in r and [x[1] for x in gui] == ["một", "ba"], [gui, r])
+    gui.clear()
+    i, r = await len_trang(message="Bài hẹn giờ, nội dung dài", schedule_at="2099-01-01T08:00")
+    ok("bài hẹn giờ chưa lên thì chưa bình luận", not gui and "chưa lên" in await P({"op": "chain", "draft": i, "confirm": True}, ctx), [gui, r])
+    kho(ctx, "UPDATE drafts SET schedule_at='2020-01-01T08:00' WHERE id=?", i)
+    await P({"op": "chain", "draft": i, "confirm": True}, ctx)
+    ok("bài hẹn giờ đã lên: tìm đúng bài rồi gửi", [x[0] for x in gui] == ["12345678_2"] * 3, gui)
+
+
+def kho(ctx, sql, *args):
+    import sqlite3
+    c = sqlite3.connect(next(Path(ctx.data_dir).glob("*.sqlite3")))
+    try:
+        r = c.execute(sql, args).fetchall()
+        c.commit()
+        return r
+    finally:
+        c.close()
+
+
 def plugin_rows(ctx):
     import sqlite3
     c = sqlite3.connect(next(Path(ctx.data_dir).glob("*.sqlite3")))
@@ -129,5 +246,7 @@ def plugin_rows(ctx):
 
 with tempfile.TemporaryDirectory() as t:
     asyncio.run(chay(Path(t)))
+with tempfile.TemporaryDirectory() as t:
+    asyncio.run(tin_nhan(Path(t)))
 print(f"{hong} chỗ hỏng" if hong else "Tất cả đạt", "trên", sys.platform)
 sys.exit(1 if hong else 0)

@@ -43,6 +43,9 @@ def problems():
             ast.parse(f.read_text(encoding="utf-8"))
         except SyntaxError as e:
             out.append(f"{f.name}, dòng {e.lineno}: {e.msg}")
+    listed = set(re.findall(r"(?m)^- (mkt_\w+)$", YAML.read_text(encoding="utf-8")))
+    made = set(re.findall(r'ctx\.register_tool\(\*\*tool\(\s*"(mkt_\w+)"', (SRC / "plugin.py").read_text(encoding="utf-8")))
+    out += [f"plugin.yaml: danh sách tools lệch với plugin.py ở {i}" for i in sorted(listed ^ made)]
     page = (SRC / "page.html").read_text(encoding="utf-8")
     have = set(re.findall(r'\bid="([\w-]+)"', page))
     out += [f'page.html: gọi $("{i}") nhưng không có ô nào mang id này' for i in sorted(set(re.findall(r'\$\("([\w-]+)"\)', page)) - have)]

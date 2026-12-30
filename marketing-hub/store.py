@@ -20,11 +20,13 @@ JOB_LEASE_S = 900          # việc đã giao cho Chrome mà quá lâu không c�
 JOB_MAX_ATTEMPTS = 3
 PAUSE_S = 24 * 3600        # nền tảng báo hạn chế hoặc đòi đăng nhập lại: nghỉ 24 giờ
 DEFAULTS = {"daily": 30, "hour_from": 0, "hour_to": 24, "mirror": "", "repo": "", "daily_posts": 10, "daily_replies": 30, "daily_friends": 10,
-            "daily_reacts": 20, "auto_watch": True, "brain": "", "research_dir": "", "voice": "", "avi": False}   # daily: số nguồn mỗi ngày trên mỗi nền tảng
+            "daily_reacts": 20, "daily_messages": 30, "auto_watch": True, "brain": "", "research_dir": "", "voice": "", "avi": False}   # daily: số nguồn mỗi ngày trên mỗi nền tảng
 # Loại nick: (tỷ lệ ngày đầu, số ngày tăng dần tới đủ hạn mức). Nick mới hoặc bỏ lâu mà hoạt động dồn dập thì dễ bị khoá.
 RAMP = {"new": (0.25, 14), "sleep": (0.4, 10)}
 # Loại việc làm lần lượt trên Chrome dùng chung hạn mức nào trong phần cài đặt.
-LIMIT = {"post": "daily_posts", "comment": "daily_posts", "reply": "daily_replies", "friend": "daily_friends", "react": "daily_reacts"}
+LIMIT = {"post": "daily_posts", "comment": "daily_posts", "reply": "daily_replies", "friend": "daily_friends", "react": "daily_reacts", "message": "daily_messages"}
+MSG_EXT = (1, 11)              # extension từ bản này mới biết đọc tin nhắn và điền câu trả lời vào Messenger
+MSG_DEFAULTS = {"on": False, "scope": "all", "every": 0.5, "from": 7, "to": 22, "most": 3}    # every: giờ; most: số câu trả lời mỗi người mỗi ngày
 # Cột thêm từ 1.1.0: máy đã cài 1.0.0 được thêm cột, giữ nguyên dữ liệu.
 ADDED = (("jobs", "run_at", "REAL DEFAULT 0"), ("jobs", "repeat_h", "INTEGER DEFAULT 0"),
          ("jobs", "chrome", "TEXT DEFAULT ''"), ("group_tasks", "list_name", "TEXT DEFAULT ''"),
@@ -54,7 +56,9 @@ ADDED = (("jobs", "run_at", "REAL DEFAULT 0"), ("jobs", "repeat_h", "INTEGER DEF
          ("group_tasks", "chrome", "TEXT DEFAULT ''"), ("group_tasks", "device", "INTEGER DEFAULT 0"), ("group_tasks", "post_url", "TEXT DEFAULT ''"),
          ("group_tasks", "likes", "INTEGER"), ("group_tasks", "comments", "INTEGER"), ("group_tasks", "shares", "INTEGER"),
          ("inbox", "chrome", "TEXT DEFAULT ''"), ("inbox", "who_url", "TEXT DEFAULT ''"), ("jobs", "until", "REAL DEFAULT 0"),
-         ("jobs", "video", "INTEGER DEFAULT 0"), ("items", "video_src", "TEXT DEFAULT ''"), ("items", "video", "TEXT DEFAULT ''"), ("devices", "ext", "TEXT NOT NULL DEFAULT ''"), ("drafts", "brain", "TEXT DEFAULT ''"))
+         ("jobs", "video", "INTEGER DEFAULT 0"), ("items", "video_src", "TEXT DEFAULT ''"), ("items", "video", "TEXT DEFAULT ''"), ("devices", "ext", "TEXT NOT NULL DEFAULT ''"), ("drafts", "brain", "TEXT DEFAULT ''"),
+         # từ 1.11.0
+         ("drafts", "follow", "TEXT DEFAULT '[]'"), ("drafts", "followed", "INTEGER DEFAULT 0"), ("group_tasks", "follow", "TEXT DEFAULT '[]'"))
 COUNTERS = ("likes", "comments", "shares", "views")
 JOB_COPY = ("platform", "source", "url", "read_max", "keep_top", "comments", "rule", "brain", "repeat_h", "chrome",
             "kind", "origin", "days", "run_id", "product", "market", "min_inter", "after_ai", "until", "video")
@@ -90,6 +94,10 @@ CREATE TABLE IF NOT EXISTS observations(
 CREATE INDEX IF NOT EXISTS observations_video ON observations(video_key, observed_at);
 CREATE INDEX IF NOT EXISTS observations_run ON observations(run_id);
 CREATE TABLE IF NOT EXISTS job_items(job INTEGER, item INTEGER, lift REAL, lift_basis TEXT, PRIMARY KEY(job, item));
+CREATE TABLE IF NOT EXISTS chats(
+  id INTEGER PRIMARY KEY, chrome TEXT, thread TEXT, path TEXT, who TEXT DEFAULT '', request INTEGER DEFAULT 0,
+  history TEXT DEFAULT '[]', sig TEXT DEFAULT '', snip TEXT DEFAULT '', status TEXT, reply TEXT DEFAULT '', why TEXT DEFAULT '',
+  trust INTEGER DEFAULT 0, ts REAL, UNIQUE(chrome, thread));
 CREATE TABLE IF NOT EXISTS replies(comment_id TEXT PRIMARY KEY, status TEXT, message TEXT, ts REAL);
 """
 
@@ -319,6 +327,19 @@ class Store:
     def nick(self, name: str) -> dict:
         return {"type": "normal", "role": "", "since": 0, "brain": "", "agent": "", "voice": "", "knowledge": "", **(self.get("nicks") or {}).get(name, {})}
 
+    # ---- tin nhắn của nick cá nhân: mặc định tắt, bật riêng từng nick ----
+    def msg(self, name: str) -> dict:
+        return {**MSG_DEFAULTS, **(self.get("msg") or {}).get(name, {})}
+
+    @staticmethod
+    def knows_chat(ext: str) -> bool:
+        return tuple(int(x) for x in re.findall(r"\d+", ext or "")[:2]) >= MSG_EXT
+
+    def may_read_chats(self, device: dict, hour: int) -> bool:
+        """Chrome này đang được đọc tin nhắn không: đã bật, đúng giờ trực, đủ bản, và Facebook không báo hạn chế."""
+        m = self.msg(device["name"])
+        return bool(m["on"] and m["from"] <= hour < m["to"] and self.knows_chat(device["ext"]) and not self.paused_until("post"))
+
     def takes(self, name: str, kind: str) -> bool:
         """Việc không chỉ định Chrome nào: Chrome này có nhận không. Nick chỉ đọc thì không đăng gì, nick chỉ đăng thì không đi cào."""
         role = self.nick(name)["role"]
@@ -366,10 +387,12 @@ class Store:
                            (now, device["name"], device["ext"])):
             if self.paused_until(j["platform"]) or not (j["chrome"] or self.takes(device["name"], j["kind"])):
                 continue
+            if j["kind"] == "msg" and not self.may_read_chats(device, hour):
+                continue
             key = self._day_key(j["platform"], device["id"])
             used = int(self.get(key, 0) or 0)
             # Xem đang là nick nào, đã vào nhóm nào, và đọc bình luận ở bài mình vừa đăng: không tính là một nguồn cào.
-            who = j["kind"] in ("who", "groups") or (j["kind"] == "cmt" and j["until"])
+            who = j["kind"] in ("who", "groups", "msg") or (j["kind"] == "cmt" and j["until"])
             if used >= most and not who:
                 continue
             # Hai Chrome hỏi cùng lúc: chỉ máy nào đổi được trạng thái mới nhận việc.

@@ -6,7 +6,7 @@ const call = async (path, body) => {
   return r.d;
 };
 
-const KIND = { post: "Đăng bài", reply: "Trả lời bình luận", comment: "Bình luận vào bài", react: "Thả cảm xúc", friend: "Kết bạn" };
+const KIND = { post: "Đăng bài", reply: "Trả lời bình luận", comment: "Bình luận vào bài", react: "Thả cảm xúc", friend: "Kết bạn", message: "Trả lời tin nhắn" };
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
 const begin = (kinds) => { chrome.runtime.sendMessage({ type: "start-assist", kinds }); window.close(); };
 

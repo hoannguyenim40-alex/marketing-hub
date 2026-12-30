@@ -4,8 +4,8 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
   document.getElementById("mkt-hub-assist")?.remove();
   globalThis.marketingHubStop?.abort();
   const life = globalThis.marketingHubStop = new AbortController();
-  const kind = task.kind || "post", post = kind === "post", types = ["post", "comment", "reply"].includes(kind);      // types: việc có chữ để điền
-  const comment = kind === "comment" || kind === "reply", full = [task.message, task.link].filter(Boolean).join("\n\n");
+  const kind = task.kind || "post", post = kind === "post", types = ["post", "comment", "reply", "message"].includes(kind), chat = kind === "message";      // types: việc có chữ để điền
+  const comment = ["comment", "reply", "message"].includes(kind), full = [task.message, task.link].filter(Boolean).join("\n\n");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const text = (e) => (e?.innerText || e?.textContent || "").trim();
   const seen = (e) => e.getClientRects().length > 0;
@@ -13,7 +13,7 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
   const send = (action, more) => chrome.runtime.sendMessage({ type: "assist", action, id: task.id, ...more });
 
   // ---- thẻ điều khiển
-  const host = document.createElement("div"); host.id = "mkt-hub-assist"; host.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:2147483647";
+  const host = document.createElement("div"); host.id = "mkt-hub-assist"; host.style.cssText = `position:fixed;right:20px;${chat ? "top:76px" : "bottom:20px"};z-index:2147483647`;
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
     section { width: 300px; padding: 14px; font: 14px/1.45 system-ui, sans-serif; color: #1c1a24; background: linear-gradient(90deg in oklab, #f7a3b3, #f7bb8d, #ecd170, #96d8a2, #86cfdb, #a0bdf5, #bfa6f0, #f0a9d8) top / 100% 5px no-repeat #fff; border: 1px solid #ddd5cc; border-radius: 12px; box-shadow: 0 6px 24px #0003; }
@@ -21,7 +21,7 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
     button { font: inherit; padding: 6px 10px; border: 1px solid #ddd5cc; border-radius: 8px; background: #fff; color: inherit; cursor: pointer; } button:hover { border-color: transparent; background: linear-gradient(100deg in oklab, #ffd0d9, #ffdfc6, #fff1c0, #d2f3d6, #caeff4, #d5e2ff, #e4d8ff, #ffdbf2) padding-box, linear-gradient(100deg in oklab, #f7a3b3, #f7bb8d, #ecd170, #96d8a2, #86cfdb, #a0bdf5, #bfa6f0, #f0a9d8) border-box; } button:focus-visible { outline: 2px solid #8a5fe0; }
   </style><section aria-label="Trợ thủ đăng bài"><b></b><p role="status"></p><div></div></section>`;
   document.documentElement.append(host);
-  root.querySelector("b").textContent = `${{ post: "Đăng bài", comment: "Bình luận", reply: `Trả lời ${task.who || "bình luận"}`, friend: `Kết bạn với ${task.who || "người này"}`, react: "Thả cảm xúc" }[kind]}. Còn ${left} việc`;
+  root.querySelector("b").textContent = `${{ post: "Đăng bài", comment: task.chain ? `Bình luận ${task.chain} dưới bài vừa đăng` : "Bình luận", message: `Nhắn cho ${task.who || "khách"}`, reply: `Trả lời ${task.who || "bình luận"}`, friend: `Kết bạn với ${task.who || "người này"}`, react: "Thả cảm xúc" }[kind]}. Còn ${left} việc`;
   const say = (t) => { root.querySelector("p").textContent = t; };
   const buttons = (...list) => root.querySelector("div").replaceChildren(...list.map(([label, fn]) => Object.assign(document.createElement("button"), { textContent: label, onclick: fn })));
   let marked = null;                                                   // khoanh ô hoặc nút người dùng cần bấm
@@ -38,7 +38,7 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
       if (action === "restricted") { say("Đã nghỉ đăng 24 giờ. Các bài còn lại vẫn nằm trong hàng chờ."); return; }
       if (action === "done") {
         let stop = false; buttons(["Dừng ở đây", () => { stop = true; send("stop"); host.remove(); }]);
-        const got = more.post_url ? (r.watched ? "Đã ghi nhận và bắt đầu theo dõi bình luận bài này." : "Đã ghi nhận.") : more.pending ? "Đã ghi nhận, bài đang chờ quản trị nhóm duyệt." : "Đã ghi nhận.";
+        const got = r.need_link ? `Đã ghi nhận. Chưa lấy được link bài nên ${r.need_link} bình luận tiếp chờ bạn dán link ở tab Đăng bài.` : r.comments ? `Đã ghi nhận. Tiếp theo là ${r.comments} bình luận dưới bài này.` : more.post_url ? (r.watched ? "Đã ghi nhận và bắt đầu theo dõi bình luận bài này." : "Đã ghi nhận.") : more.pending ? "Đã ghi nhận, bài đang chờ quản trị nhóm duyệt." : "Đã ghi nhận.";
         for (let i = rest; i > 0 && !stop; i--) { say(`${got} Sang việc tiếp sau ${i} giây.`); await sleep(1000); }
         if (stop) return;
         buttons();
@@ -110,9 +110,25 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
     return !!(await until(has, 8000));
   }
 
+  // Messenger: ô nhắn của đúng cuộc chat đang mở. Tin của người lạ thì Facebook hỏi Chấp nhận trước, nút đó cũng để người dùng bấm.
+  const chatHere = () => { const id = (p) => (p.match(/\/t\/([\w.-]+)/) || [])[1]; return id(location.pathname) === id(new URL(task.group_url).pathname); };
+  const chatBox = () => chatHere() && boxes(document.querySelector('[role="main"]') || document).filter((b) => !b.closest('[role="dialog"]')).at(-1);
+  async function openChat() {
+    const ACCEPT = /^(chấp nhận|trả lời|accept|reply)$/i, end = Date.now() + 120000;
+    let b = await until(chatBox, 9000);
+    while (!b && !life.signal.aborted && Date.now() < end) {
+      const ok = [...document.querySelectorAll('[role="main"] [role="button"]')].find((x) => seen(x) && ACCEPT.test(name(x)));
+      if (ok && marked !== ok) { mark(ok); say("Người này chưa nằm trong danh sách bạn. Bấm nút đang khoanh, câu trả lời sẽ được điền sẵn sau đó."); }
+      if (!ok && !marked) break;
+      b = await until(chatBox, 2000);
+    }
+    return b || null;
+  }
+
   let area, box, aim;
-  const LIKE = /^(thích|like)$/i, ADD = /^(thêm bạn bè|kết bạn|add friend|thêm .{1,60} làm bạn bè)$/i, own = () => (kind === "reply" ? (box?.isConnected ? box : null) : commentBox());
+  const LIKE = /^(thích|like)$/i, ADD = /^(thêm bạn bè|kết bạn|add friend|thêm .{1,60} làm bạn bè)$/i, own = () => (chat ? chatBox() : kind === "reply" ? (box?.isConnected ? box : null) : commentBox());
   if (kind === "reply") box = await openReply();
+  else if (chat) box = await openChat();
   else if (!types) {
     const main = () => [...document.querySelectorAll('[role="dialog"]')].find((d) => seen(d) && d.querySelector('[role="article"]')) || document.querySelector('[role="main"]') || document.body;
     // Phần đầu trang cá nhân: khối nhỏ nhất quanh tên có nút hành động. Ngoài khối đó là gợi ý kết bạn với người khác.
@@ -131,13 +147,16 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
     mark(aim);
     say(aim ? (kind === "friend" ? "Xem qua trang này. Muốn kết bạn thì bấm nút đang khoanh." : "Bấm nút Thích đang khoanh, hoặc giữ để chọn cảm xúc khác.")
       : kind === "friend" ? "Không thấy nút Thêm bạn bè: có thể đã là bạn, đã gửi lời mời, hoặc người này không nhận. Bấm Bỏ qua." : "Không thấy nút Thích: có thể đã thả rồi. Bấm Bỏ qua.");
-  } else if (!box) say(kind === "reply" ? `Không thấy bình luận "${task.quote.slice(0, 60)}". Tự tìm, bấm Trả lời, bấm Chép nội dung rồi dán.` : `Không thấy ô ${comment ? "bình luận" : "soạn bài"}. Tự mở ô đó, bấm Chép nội dung rồi dán.`);
+  } else if (!box) say(chat ? "Không thấy ô nhắn tin. Mở đúng cuộc chat này, bấm Chép nội dung rồi dán." : kind === "reply" ? `Không thấy bình luận "${task.quote.slice(0, 60)}". Tự tìm, bấm Trả lời, bấm Chép nội dung rồi dán.` : `Không thấy ô ${comment ? "bình luận" : "soạn bài"}. Tự mở ô đó, bấm Chép nội dung rồi dán.`);
   else {
-    if (kind !== "reply") box.scrollIntoView({ block: "center" });
+    if (chat) mark(null);
+    const newer = chat && task.quote && !/\[/.test(task.quote) && !plain(text(document.querySelector('[role="main"]'))).slice(-1500).includes(plain(task.quote).slice(0, 60));
+    if (kind !== "reply" && !chat) box.scrollIntoView({ block: "center" });
     ready = await insert(box, full);
     const pics = !files.length || (ready && await attach(area, box));
     if (life.signal.aborted) return;
     say(!ready ? "Chưa điền được. Bấm Chép nội dung rồi dán vào ô soạn." : !pics ? `Đã điền chữ. Tự thêm ảnh: ${files.map((f) => f.name).join(", ")}, rồi bấm Đăng.`
+      : newer ? "Đã điền sẵn, nhưng khách có thể đã nhắn thêm. Đọc lại đoạn chat trước khi gửi."
       : comment ? `Đã điền sẵn. ${task.quote === "like" && kind === "comment" ? "Bấm Thích, đọc" : "Đọc"} lại rồi tự bấm gửi.` : "Đã điền sẵn. Đọc lại rồi tự bấm Đăng.");
   }
 
@@ -150,7 +169,7 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
     const r = await until(() => ([...document.querySelectorAll('[role="dialog"], [role="alert"]')].some((d) => seen(d) && LIMIT.test(text(d))) ? "limit" : gone() ? "ok" : ""), 60000);
     watching = false;
     if (life.signal.aborted) return;
-    if (r === "ok") finish("done"); else if (r === "limit") finish("restricted"); else say("Chưa rõ bài đã lên chưa. Kiểm tra rồi bấm nút phù hợp bên dưới.");
+    if (r === "ok") finish("done"); else if (r === "limit") finish("restricted"); else say(chat ? "Chưa rõ tin đã gửi chưa. Nhìn đoạn chat rồi bấm nút phù hợp bên dưới." : "Chưa rõ bài đã lên chưa. Kiểm tra rồi bấm nút phù hợp bên dưới.");
   };
   addEventListener("click", (e) => {
     const b = e.isTrusted && e.target.closest?.('[role="button"], button');
@@ -159,7 +178,7 @@ globalThis.marketingHubAssist = async function ({ task, files, left, rest = 30 }
       const was = aim && name(aim), hit = aim?.contains(b) || (kind === "react" && /^(yêu thích|thương thương|haha|wow|buồn|phẫn nộ|love|care|sad|angry)$/i.test(name(b)));      // giữ nút Thích để chọn cảm xúc khác
       if (hit) watch(() => !aim.isConnected || !seen(aim) || name(aim) !== was);
     } else if (!comment) { const d = b.closest('[role="dialog"]'); if (d && POST.test(name(b)) && boxes(d).length) watch(() => !d.isConnected || !seen(d)); }
-    else { const c = own(); if (c && text(c) && /^(bình luận|comment|gửi|đăng|post|send|trả lời|reply)$/i.test(name(b)) && (c.closest("form") || c.parentElement.parentElement).contains(b)) watch(() => !c.isConnected || !text(c)); }
+    else { const c = own(); if (c && text(c) && /^(bình luận|comment|gửi|đăng|post|send|trả lời|reply|(nhấn )?enter để gửi|press enter to send)$/i.test(name(b)) && ((chat && c.closest('[role="main"]')) || c.closest("form") || c.parentElement.parentElement).contains(b)) watch(() => !c.isConnected || !text(c)); }
   }, { capture: true, signal: life.signal });
   addEventListener("keydown", (e) => {
     const c = comment && e.isTrusted && e.key === "Enter" && !e.shiftKey && !e.isComposing && own();

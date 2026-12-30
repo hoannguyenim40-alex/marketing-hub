@@ -16,6 +16,8 @@ Dành cho người hoặc AI sửa mã. Người dùng thì xem mục Chỉnh s�
 | Cách tính điểm | `store.py`, hàm `score_of` |
 | Nền tảng đổi giao diện, đọc bài bị hỏng | `extension/collector.js`, phần `READERS` |
 | Điền sẵn bài, khoanh nút khi làm lần lượt | `extension/assist.js` |
+| Messenger đổi giao diện, đọc tin nhắn bị hỏng | `extension/messages.js` |
+| Che số điện thoại, mã xác thực trong tin nhắn | `plugin.py`, `_CHAT_HIDE` |
 
 ## Đóng gói
 

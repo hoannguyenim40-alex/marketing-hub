@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.11.0
+
+- Tin nhắn của nick cá nhân: Chrome đọc tin mới và tin nhắn đang chờ, AI soạn theo đoạn chat trước, bạn duyệt rồi tự bấm gửi. Mặc định tắt, bật riêng từng nick
+- Bình luận viết sẵn dưới bài: tối đa 5 câu, gửi đúng thứ tự 1, 2, 3 sau khi bài lên
+
 ## 1.10.4
 
 - Dùng tốt trên cả Windows và macOS, kể cả khi Javis ở một máy và bạn mở qua link từ máy khác

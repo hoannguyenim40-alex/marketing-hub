@@ -102,6 +102,44 @@ async function deepen(tabId, job, items) {
   }
 }
 
+// Tin nhắn của nick: xem danh sách, chỉ mở cuộc chat riêng có tin mới mà câu cuối là của khách. Không bấm, không gửi gì.
+async function inChat(tabId, fn, ...args) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ["messages.js"] });
+  return (await chrome.scripting.executeScript({ target: { tabId }, args: [fn, args], func: (f, a) => globalThis.marketingHubChats[f](...a) }))[0]?.result;
+}
+async function readChats(tabId, o) {
+  const out = { items: [], chats: [], closed: [], later: 0 }, todo = new Map(), sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+  out.me = await who(tabId);
+  if (out.me.in === false) return out;
+  let any = false;
+  for (const part of o.scope === "requests" ? ["requests"] : ["all", "requests"]) {
+    if (part === "requests" && o.scope !== "requests") await open(tabId, "https://www.facebook.com/messages/requests/");
+    const got = await inChat(tabId, "list", part);
+    if (got?.moved) { out.no_requests = true; continue; }
+    if (got?.rows.length) any = true;
+    for (const r of got?.rows || []) {
+      if (o.skip.includes(r.thread) || todo.has(r.thread)) continue;
+      if (r.mine) { if (o.open.includes(r.thread)) out.closed.push(r.thread); continue; }
+      r.snip = await sha(r.said); r.request = part === "requests";
+      const trust = o.trust.includes(r.thread) && !o.seen[r.thread];
+      if (o.seen[r.thread] !== r.snip && (r.unread || r.today || r.request || trust)) todo.set(r.thread, r);
+    }
+  }
+  if (!any) { out.diag = { sample: await inChat(tabId, "outline") }; if (o.scope !== "requests" && !out.no_requests) out.error = await inChat(tabId, "pin") ? "Messenger đang đòi mã PIN: mở facebook.com/messages trên Chrome này rồi tự nhập một lần" : "không đọc được danh sách chat, hãy gửi gói báo lỗi ở tab Cài đặt"; return out; }
+  let locked = false;
+  for (const r of todo.values()) {
+    if (out.chats.length >= o.max || (locked && r.path.includes("/e2ee/"))) { out.later++; continue; }
+    await setState(`Đang đọc tin nhắn ${out.chats.length + 1}/${Math.min(o.max, todo.size)}`, true);
+    await open(tabId, "https://www.facebook.com" + r.path);
+    const t = await inChat(tabId, "thread", r.who, o.trust.includes(r.thread)) || { kind: "unclear", lines: [] };
+    if (t.kind === "locked") locked = true;
+    if (t.kind === "unclear" && !out.diag) out.diag = { sample: await inChat(tabId, "outline") };
+    out.chats.push({ thread: r.thread, path: r.path, who: r.who, request: r.request, snip: t.kind === "locked" ? "" : r.snip, kind: t.kind, lines: t.lines });
+    await new Promise((x) => setTimeout(x, 1500));
+  }
+  return out;
+}
+
 let running = false;
 async function runJobs() {
   if (running) return;
@@ -119,6 +157,7 @@ async function runJobs() {
         const tabId = win.tabs[0].id, watch = job.kind === "cmt";
         await open(tabId, job.url);
         if (job.kind === "who") out = { items: [], me: await who(tabId) };
+        else if (job.kind === "msg") out = await readChats(tabId, job.msg);
         else if (job.kind === "groups") out = { items: [], groups: await groupsMine(tabId), me: await who(tabId) };
         else {
           const me = job.saved && ["instagram", "tiktok"].includes(job.platform) ? await openSaved(tabId, job.platform) : null;
@@ -131,7 +170,7 @@ async function runJobs() {
         out = { items: [], blocked: moved, error: /error page/i.test(e.message) ? "trang không mở được, có thể do mất mạng hoặc trang bị chặn trên máy này" : e.message };
       }
       await api("result", { job: job.id, ...out });
-      await setState(job.kind === "who" ? `Đã xem tài khoản ${job.platform}` : job.kind === "groups" ? `Đã đọc ${out.groups?.length || 0} nhóm` : `Xong ${job.platform}: đọc được ${out.items.length} bài`, true);
+      await setState(job.kind === "who" ? `Đã xem tài khoản ${job.platform}` : job.kind === "groups" ? `Đã đọc ${out.groups?.length || 0} nhóm` : job.kind === "msg" ? `Đã xem ${out.chats?.length || 0} cuộc chat` : `Xong ${job.platform}: đọc được ${out.items.length} bài`, true);
       await new Promise((r) => setTimeout(r, 8000));
     }
     await setState("Không còn việc chờ", false);
@@ -157,12 +196,12 @@ async function clip() {
 }
 
 // Làm lần lượt: mở từng nơi trong một tab, chuẩn bị sẵn. Người dùng tự bấm nút cuối; extension không bao giờ bấm nút đó.
-const REST = { post: 30, comment: 30, friend: 30, react: 10, reply: 10 };      // nghỉ giữa hai việc, giây
+const REST = { post: 30, comment: 30, friend: 30, react: 10, reply: 10, message: 10 };      // nghỉ giữa hai việc, giây
 const FB = /^https:\/\/([\w-]+\.)?facebook\.com\//;
 async function openTask() {
   const { assist } = await chrome.storage.session.get("assist");
   if (!assist) return;
-  const { groups: all, post_note } = await api("state"), groups = all.filter((g) => (!assist.kinds || assist.kinds.includes(g.kind || "post")) && !assist.passed.includes(g.id));
+  const { groups: all, post_note } = await api("state"), groups = all.filter((g) => (!assist.kinds || assist.kinds.includes(g.kind || "post") || (g.chain && assist.kinds.includes("post"))) && !assist.passed.includes(g.id));
   const task = groups[0], end = post_note || "Đã làm hết việc chờ.";
   if (!task || !FB.test(task.group_url)) {
     await chrome.storage.session.remove("assist");
@@ -204,7 +243,7 @@ async function onAssist(m, tabId) {
     await setState(m.action === "stop" ? "Đã dừng" : "Facebook báo hạn chế: nghỉ đăng 24 giờ", false);
   }
   if (m.action === "next") openTask().catch((e) => setState(`Lỗi: ${e.message}`, false));
-  return { ok: true, watched: r.watched };
+  return { ok: true, watched: r.watched, comments: r.comments, need_link: r.need_link };
 }
 
 async function openGroup(url) {
