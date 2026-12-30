@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.13.0
+
+- Nghiên cứu thị trường theo chủ đề, đo tốc độ và mức lặp, tìm câu hỏi, phản biện, ghi và đối chiếu dự báo ngay trên máy.
+- Sửa lịch sử xếp hạng, loại bài theo lượt, tách biến thể và Brain, ràng buộc phiên bản khi ghi kết quả.
+- Chấm căn cứ theo nhiều kênh, phát hiện góc kể trùng. Không yêu cầu đổi extension 1.12.0.
+
 ## 1.12.0
 
 - Một nút Cập nhật tất cả: cài plugin, bật lại, tải lại trang, cập nhật extension, bật đọc tin nhắn nếu có tích

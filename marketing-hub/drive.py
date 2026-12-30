@@ -32,7 +32,7 @@ def tool_name() -> str:
 
 def pending(st, job: int = 0, ids=()) -> list:
     """Bài đã có thư mục trong Brain mà thư mục đó chưa lên Drive."""
-    where, vals = ["i.folder<>''", "i.folder<>i.drive_folder"], []
+    where, vals = ["NOT EXISTS (SELECT 1 FROM job_exclusions x WHERE x.job=i.job AND x.item=i.id)", "i.folder<>''", "i.folder<>i.drive_folder"], []
     if job:
         where.append("i.job=?")
         vals.append(job)

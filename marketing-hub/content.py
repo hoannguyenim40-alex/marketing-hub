@@ -5,6 +5,7 @@ Chrome tìm -> AI chọn video đáng học (đã đọc lời thoại mở đ�
 from __future__ import annotations
 
 import hashlib
+from difflib import SequenceMatcher
 import json
 import re
 import secrets
@@ -16,6 +17,10 @@ import unicodedata
 from . import sources, store as store_mod
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS published_posts(
+  brain TEXT,post_key TEXT,url TEXT,run TEXT,version INTEGER,direction TEXT,hook TEXT,published REAL,PRIMARY KEY(brain,post_key));
+CREATE INDEX IF NOT EXISTS published_run ON published_posts(run);
+CREATE TABLE IF NOT EXISTS result_windows(result INTEGER PRIMARY KEY,period INTEGER,cost REAL,confirmed INTEGER);
 CREATE TABLE IF NOT EXISTS content_runs(
   id TEXT PRIMARY KEY, product TEXT, sku TEXT, variant TEXT, ref_jp INTEGER, stage TEXT, note TEXT DEFAULT '', created REAL, finished REAL,
   brain TEXT, claimed REAL DEFAULT 0, wake TEXT DEFAULT '', wake_at REAL DEFAULT 0, wakes INTEGER DEFAULT 0, ai_runs INTEGER DEFAULT 0,
@@ -113,10 +118,12 @@ OLD_DAYS = 5 * 365      # video cũ hơn thế thì kênh hôm nay đã khác, k
 
 def level_of(videos) -> int:
     """Mức căn cứ của một hướng, tính từ số đo chứ không theo lời AI."""
-    top, buy = max((v["lift"] or 0 for v in videos if (v.get("age_days") or 0) <= OLD_DAYS), default=0), sum(v["want_buy"] for v in videos)
-    if top >= 3 and (len(videos) >= 2 or buy >= 2):
+    known = [v for v in videos if v.get("age_days") is not None and 0 <= v["age_days"] <= OLD_DAYS
+             and v.get("views") is not None and v.get("compared_with", 0) >= 5]
+    strong = {v["channel_id"].casefold() for v in known if v.get("channel_id") and (v.get("lift") or 0) >= 3}
+    if len(strong) >= 2:
         return 3
-    return 2 if top >= 1.5 or buy >= 2 or sum(v["views"] is not None for v in videos) >= 2 else 1
+    return 2 if any((v.get("lift") or 0) >= 1.5 for v in known) or sum(v.get("want_buy",0) for v in videos) >= 2 or sum(v.get("views") is not None for v in videos) >= 2 else 1
 
 
 def _quotes(raw, evidence, err, where):
@@ -141,8 +148,8 @@ def check_plan(raw, evidence: dict, videos: dict):
         plan = {"decision": "stop", "why": _line(raw.get("why"), 600), "missing": _line(raw.get("missing"), 400), "directions": [], "rejected": drop}
         return plan, [] if plan["why"] and plan["missing"] else ["dừng thì cần why và missing"]
     dirs = [d for d in (raw.get("directions") or []) if isinstance(d, dict)]
-    if not 3 <= len(dirs) <= 5:
-        err.append("cần từ 3 tới 5 hướng trong directions")
+    if not 1 <= len(dirs) <= 5:
+        err.append("cần từ 1 tới 5 hướng trong directions")
     for n, d in enumerate(dirs[:5], 1):
         x = {k: _line(d.get(k), size) for k, size in (("name", 90), ("angle", 300), ("why_watch", 300), ("visuals", 300), ("sell", 300), ("risk", 240))}
         err += [f"hướng {n}: thiếu {k}" for k in ("name", "angle", "why_watch", "visuals", "sell") if not x[k]]
@@ -154,6 +161,14 @@ def check_plan(raw, evidence: dict, videos: dict):
         x["quotes"] = _quotes(d.get("quotes"), evidence, err, f"hướng {n}")
         x["effort"] = d.get("effort") if d.get("effort") in ("low", "medium", "high") else "medium"
         x["level"] = level_of([videos[k] for k in x["videos"]])
+        if not x["quotes"]:
+            x["level"] = min(x["level"],2)
+        if re.search(r"(?:người|khách|khán giả).{0,16}hỏi (?:mua|giá|link|chỗ)", x["why_watch"]+" "+x["sell"], re.I) and not any(q["kind"]=="comments" and store_mod.WANT_BUY.search(q["quote"]) for q in x["quotes"]):
+            err.append(f"hướng {n}: cần trích bình luận hỏi mua hoặc bỏ nhận định")
+        for old in out:
+            a, b = _plain(x["angle"]), _plain(old["angle"])
+            if a == b or (set(x["videos"]) == set(old["videos"]) and SequenceMatcher(None,a,b).ratio() >= .88):
+                err.append(f"hướng {n}: trùng góc với {old['name']}, gộp lại hoặc thay câu hỏi chính")
         out.append(x)
     if len({_plain(x["name"]) for x in out}) < len(out):
         err.append("các hướng phải khác nhau")
@@ -269,6 +284,7 @@ class Content:
     def __init__(self, st):
         self.st = st
         self._step = threading.Lock()
+        self._start = threading.Lock()
         with st.db() as c:
             c.executescript(SCHEMA)
 
@@ -283,14 +299,22 @@ class Content:
         product, sku = _line(a.get("product"), 160), _line(a.get("sku"), 80)
         if len(product) < 2:
             raise ValueError("cần tên sản phẩm")
-        if not a.get("again"):
-            for r in self.st.rows("SELECT * FROM content_runs WHERE created>? AND stage NOT IN ('error','cancelled') ORDER BY created DESC", (time.time() - 86400,)):
-                if _plain(r["product"]) == _plain(product) and r["sku"] == sku:
-                    return r, False
+        with self._start:
+            return self._open(a,str(brain or ""),product,sku)
+
+    def _open(self,a,brain,product,sku):
+        variant, jp = _line(a.get("variant"),120), int(bool(a.get("ref_jp")))
         spec = str(a.get("spec") or "").strip()[:3000]
-        if not spec and sku:                         # làm lại đúng mã hàng cũ thì dùng lại thông số chủ đã đưa
-            old = self.st.one("SELECT e.text FROM content_evidence e JOIN content_runs r ON r.id=e.run WHERE e.kind='spec' AND r.sku=? ORDER BY e.id DESC LIMIT 1", (sku,))
+        if not spec and sku:
+            old = self.st.one("SELECT e.text FROM content_evidence e JOIN content_runs r ON r.id=e.run WHERE e.kind='spec' AND r.sku=? AND r.variant=? AND r.brain=? AND r.product=? ORDER BY e.id DESC LIMIT 1", (sku,variant,brain,product))
             spec = old["text"] if old else ""
+        if not a.get("again"):
+            rows=self.st.rows("SELECT * FROM content_runs WHERE brain=? AND sku=? AND variant=? AND ref_jp=? AND created>? AND stage NOT IN ('error','cancelled') ORDER BY created DESC",(brain,sku,variant,jp,time.time()-86400))
+            for r in rows:
+                if _plain(r["product"]) == _plain(product):
+                    prev = self.st.one("SELECT text FROM content_evidence WHERE run=? AND kind='spec' ORDER BY id DESC LIMIT 1",(r["id"],))
+                    if (prev or {}).get("text","") == spec:
+                        return r,False
         rid = "nd-" + secrets.token_hex(4)
         self.st.run("INSERT INTO content_runs(id,product,sku,variant,ref_jp,stage,created,brain) VALUES(?,?,?,?,?,'search',?,?)",
                     (rid, product, sku, _line(a.get("variant"), 120), 1 if a.get("ref_jp") else 0, time.time(), str(brain or "")))
@@ -371,7 +395,11 @@ class Content:
         pool = [v for v in self.candidates(r["id"]).values() if v["platform"] == "youtube" and fit(v)]
         rows = [(v, self.numbers(v["obs"])) for v in pool]
         rows.sort(key=lambda x: -(x[1]["views"] or 0))
-        fresh = sorted(rows[n - 5:], key=lambda x: -(x[1]["views_per_day"] or 0))[:5]       # chừa năm chỗ cho video mới lên nhanh
+        def priority(pair):
+            v, stats=pair
+            m=self.measure(v,r)
+            return -(m.get("recent_per_hour") * 24 if m.get("recent_per_hour") is not None else stats.get("views_per_day") or 0)
+        fresh = sorted(rows[n - 5:], key=priority)[:5]       # chừa năm chỗ cho video mới lên nhanh
         big, order = rows[:n - 5], []
         while big or fresh:                          # xen kẽ: YouTube trả lời chậm mà hết giờ thì phần đã đọc vẫn đủ cả hai loại
             order += [q.pop(0)[0] for q in (big, fresh) if q]
@@ -412,9 +440,13 @@ class Content:
         days = (time.time() - at) / 86400 if at else None
         return {**out, "age_days": round(days) if at else None, "views_per_day": round(out["views"] / max(days, 1)) if at and out["views"] is not None else None}
 
-    def measure(self, p) -> dict:
+    def measure(self, p, r=None) -> dict:
         obs = self.st.rows("SELECT * FROM observations WHERE video_key=? ORDER BY observed_at,id", (p["key"],))
         out = self.numbers(obs)
+        speed = store_mod.growth(obs)
+        gaps = speed.get("intervals", [])
+        out.update(recent_per_hour=gaps[-1].get("per_hour") if gaps else None,
+                   speed_vs_previous=speed.get("speed_vs_previous"),channel_id=re.sub(r"/(?:videos|shorts)$","",self.channel(p)))
         mid, n = self.usual(self.channel(p), p["key"], out["age_days"])
         names = sorted({o["title"] for o in obs if o["title"]}, key=len)
         title = next((t for t in names if len(t) >= 15 and names[-1].startswith(t)), names[-1] if names else "")      # trang chi tiết dính cả phần mô tả
@@ -424,7 +456,7 @@ class Content:
                 "read_comments": full["read_comments"] or 0 if full else 0, "want_buy": full["want_buy"] or 0 if full else 0}
 
     def videos(self, r) -> dict:
-        return {p["key"]: {**p, **self.measure(p)} for p in self.picks(r)}
+        return {p["key"]: {**p, **self.measure(p,r)} for p in self.picks(r)}
 
     def gather(self, r):
         """Gom bằng chứng của các video đã chọn từ lịch sử quan sát. Lời thoại đọc ở bước chọn được gán đúng nhãn hàng."""
@@ -564,17 +596,32 @@ class Content:
                  "approved": b["approved_sha"] == self.seal(r, b), "expired": bool(b["approved_sha"]) and b["approved_sha"] != self.seal(r, b),
                  "seconds": round(sum(x["seconds"] for x in b["body"]["scenes"]) + max(seconds(h["text"]) for h in b["body"]["hooks"]))} if b else None
             out["directions"].append({**d, "level_text": LEVEL[d["level"]], "script": s})
-        out["results"] = [{**x, "per_hour": round(x["commission"] / x["hours"]) if x["commission"] is not None and x["hours"] else None}
-                          for x in self.st.rows("SELECT * FROM content_results WHERE run=? ORDER BY id DESC", (r["id"],))]
+        out["bindings"]=self.st.rows("SELECT url,version,direction,hook,published FROM published_posts WHERE run=? ORDER BY published DESC LIMIT 50",(r["id"],))
+        out["versions"] = self.st.rows("SELECT version,direction FROM content_scripts WHERE run=? AND passed=1 ORDER BY version DESC",(r["id"],))
+        out["results"] = [{**x, "per_hour": round((x["commission"]-(x["cost"] or 0)) / x["hours"]) if x["commission"] is not None and x["hours"] else None}
+                          for x in self.st.rows("SELECT x.*,w.period,w.cost,w.confirmed FROM content_results x LEFT JOIN result_windows w ON w.result=x.id WHERE x.run=? ORDER BY x.id DESC", (r["id"],))]
         return out
 
-    def lessons(self):
-        """Điều chủ đã chấm và kết quả thật, để AI lượt sau đọc."""
-        out = [f"Chủ chấm '{r['product']}': {'dùng được' if r['rating'] == 'good' else 'không dùng được'}. {r['rating_note']}".strip()
-               for r in self.st.rows("SELECT * FROM content_runs WHERE rating<>'' ORDER BY finished DESC LIMIT 6")]
-        for x in self.st.rows("SELECT x.*, r.product FROM content_results x JOIN content_runs r ON r.id=x.run ORDER BY x.id DESC LIMIT 6"):
-            known = ", ".join(f"{n} {x[k]}" for k, n in (("views", "lượt xem"), ("clicks", "nhấp"), ("orders", "đơn hợp lệ"), ("commission", "hoa hồng")) if x[k] is not None)
-            out.append(f"Đã đăng '{x['product']}', hướng '{x['direction']}', mở đầu: {x['hook'] or 'không ghi'}. {known or 'chưa có số'}")
+    def lessons(self,r):
+        """Only completed measurements from this context, one latest reading per post."""
+        params=(r["brain"],r["product"],r["sku"],r["variant"],r["ref_jp"],r["id"])
+        where="""r.brain=? AND r.product=? AND r.sku=? AND r.variant=? AND r.ref_jp=? AND
+            COALESCE((SELECT text FROM content_evidence WHERE kind='spec' AND run=r.id ORDER BY id DESC LIMIT 1),'')=
+            COALESCE((SELECT text FROM content_evidence WHERE kind='spec' AND run=? ORDER BY id DESC LIMIT 1),'')"""
+        out=[("Dùng được" if row["rating"]=="good" else "Chưa đạt")+" · "+row["rating_note"] for row in self.st.rows(
+            "SELECT * FROM content_runs r WHERE "+where+" AND rating<>'' ORDER BY finished DESC LIMIT 4",params)]
+        rows=self.st.rows("SELECT x.*,w.* FROM content_results x JOIN result_windows w ON w.result=x.id JOIN content_runs r ON x.run=r.id WHERE "+where+
+                          " AND w.confirmed=1 ORDER BY w.period DESC,x.id DESC LIMIT 100",params)
+        seen=set()
+        for x in rows:
+            key=x["url"] or (x["run"],x["version"],x["hook"])
+            if key in seen:
+                continue
+            seen.add(key)
+            net=(x["commission"]-x["cost"])/x["hours"] if x["commission"] is not None and x["hours"] else None
+            out.append(f'{x["direction"]} · bản {x["version"]} · {x["period"]} ngày · {x["hook"]} · xem {x["views"]}, nhấp {x["clicks"]}, đơn {x["orders"]}, ròng/giờ {round(net) if net is not None else "chưa biết"}')
+            if len(seen)>=6:
+                break
         return out
 
     def edit(self, r, changes: dict):
@@ -621,15 +668,68 @@ class Content:
             if b.get("rating") not in ("good", "bad"):
                 raise ValueError("chọn dùng được hoặc không dùng được")
             self.set(r["id"], rating=b["rating"], rating_note=_line(b.get("note"), 400))
-        elif act == "content_result":
-            v = self.latest(r["id"], str(b.get("direction") or ""))
-            num = {k: (float(b[k]) if k in ("commission", "hours") else int(float(b[k]))) if re.fullmatch(r"\d{1,12}(\.\d+)?", str(b.get(k) or "")) else None
-                   for k in ("views", "clicks", "orders", "commission", "hours")}
+        elif act in ("content_result","content_bind"):
+            direction = str(b.get("direction") or "")
+            version = str(b.get("version") or "")
+            if not version.isdigit() or len(version)>8:
+                raise ValueError("Hãy chọn phiên bản đã đăng.")
+            v = self.st.one("SELECT * FROM content_scripts WHERE run=? AND version=? AND direction=? AND passed=1",(r["id"],int(version),direction))
+            if not v:
+                raise ValueError("Phiên bản không thuộc hướng này hoặc chưa qua kiểm tra.")
+            def number(key):
+                raw = b.get(key)
+                if raw is None or raw == "":
+                    return None
+                integer=key in ("views","clicks","orders","period")
+                if not re.fullmatch(r"\d{1,12}" if integer else r"\d{1,12}(?:\.\d{1,6})?",str(raw)):
+                    raise ValueError("Kiểm tra lại số liệu và số chữ số thập phân.")
+                return int(raw) if integer else float(raw)
+            nums=[number(k) for k in ("views","clicks","orders","commission","hours")]
+            period=number("period")
+            if act=="content_result" and period not in (1,7,14,30):
+                raise ValueError("Chọn mốc 1, 7, 14 hoặc 30 ngày.")
             url = str(b.get("url") or "").strip()[:500]
-            if not v or (url and not sources.platform_of(url)) or not (url or any(x is not None for x in num.values())):
-                raise ValueError("cần link bài đã đăng hoặc ít nhất một con số")
-            hook = next((h["text"] for h in v["body"]["hooks"] if h["id"] == b.get("hook")), "")
-            self.st.run("INSERT INTO content_results(run,version,direction,hook,url,noted,views,clicks,orders,commission,hours) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                        (r["id"], v["version"], (self.direction(r, v["direction"]) or {}).get("name", ""), hook, url, time.time(), *num.values()))
+            if not sources.platform_of(url) or sources.is_channel(url) or not re.match(r"https?://[^/]+/[^?#]+",url) or (act=="content_result" and not any(x is not None for x in nums)):
+                raise ValueError("Cần link bài đã đăng và ít nhất một số đo.")
+            key,canonical=sources.video_key(url)
+            url = canonical or url
+            published=number("published")
+            if published is not None and not 0<published<=time.time():
+                raise ValueError("Kiểm tra thời điểm đăng.")
+            if published is None:
+                raise ValueError("Cần thời điểm đăng.")
+            hook = next((h["text"] for h in json.loads(v["body"])["hooks"] if h["id"] == b.get("hook")), "")
+            if not hook:
+                raise ValueError("Không có mở đầu này trong phiên bản đã chọn.")
+            with self.st.db() as db:
+                db.execute("BEGIN IMMEDIATE")
+                old=db.execute("SELECT x.*,w.period FROM content_results x LEFT JOIN result_windows w ON w.result=x.id WHERE x.url=? AND x.run IN (SELECT id FROM content_runs WHERE brain=?)",(url,r["brain"])).fetchall()
+                if any(x["run"]!=r["id"] or x["version"]!=v["version"] or (hook and x["hook"] and x["hook"]!=hook) for x in old):
+                    raise ValueError("Bài này đã gắn với một phiên bản hoặc mở đầu khác.")
+                binding=db.execute("SELECT * FROM published_posts WHERE brain=? AND post_key=?",(r["brain"],key)).fetchone()
+                if binding:
+                    if (binding["run"],binding["version"],binding["hook"])!=(r["id"],v["version"],b.get("hook")):
+                        raise ValueError("Đường dẫn đã gắn với kịch bản khác.")
+                    if published and abs(published-binding["published"])>=60:
+                        raise ValueError("Thời điểm đăng khác lần đã ghi. Chọn lại bài đã gắn.")
+                    published=binding["published"]
+                    url=binding["url"]
+                elif published:
+                    db.execute("INSERT INTO published_posts VALUES(?,?,?,?,?,?,?,?)",(r["brain"],key,url,r["id"],v["version"],direction,b["hook"],published))
+                if act=="content_bind":
+                    return
+                if published and time.time()<published+period*86400:
+                    raise ValueError("Bài chưa đủ tuổi cho kỳ đo đã chọn.")
+                existing=db.execute("SELECT x.id,w.confirmed FROM content_results x JOIN result_windows w ON x.id=w.result WHERE x.run=? AND x.url=? AND w.period=?",(r["id"],url,period)).fetchone()
+                if existing and not existing["confirmed"] and b.get("confirmed") in (True,"on"):
+                    # Reconcile a provisional reading without creating a second observation.
+                    db.execute("UPDATE content_results SET noted=?,views=COALESCE(?,views),clicks=COALESCE(?,clicks),orders=COALESCE(?,orders),commission=COALESCE(?,commission),hours=COALESCE(?,hours) WHERE id=?",(time.time(),*nums,existing["id"]))
+                    db.execute("UPDATE result_windows SET confirmed=1,cost=COALESCE(?,cost) WHERE result=?",(number("cost"),existing["id"]))
+                    return
+                if existing or any(x["period"]==period for x in old):
+                    raise ValueError("Đã ghi mốc này cho bài đăng.")
+                idx=db.execute("INSERT INTO content_results(run,version,direction,hook,url,noted,views,clicks,orders,commission,hours) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                               (r["id"],v["version"],(self.direction(r,direction) or {}).get("name",""),hook,url,time.time(),*nums)).lastrowid
+                db.execute("INSERT INTO result_windows VALUES(?,?,?,?)",(idx,period,number("cost") or 0,int(b.get("confirmed") in (True,"on"))))
         else:
             raise ValueError("không rõ thao tác")

@@ -19,3 +19,5 @@ jobs:
           python-version: "3.12"
       - run: pip install starlette httpx
       - run: python kiem_thu.py
+      - run: python kiem_thu_rnd.py
+      - run: python kiem_thu_radar.py

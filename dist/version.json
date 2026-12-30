@@ -1,10 +1,11 @@
 {
- "version": "1.12.0",
- "sha256": "58cba92418ae3a8cb5dd24d0aa4a7cac4b66eedc4225cb6d7f8f8b808e6dc061",
+ "version": "1.13.0",
+ "sha256": "71c86489c4402c72f9b791c95e491c920c3c3ee9004bc6b5d6aa393582185ed2",
  "extension": "1.12.0",
  "extension_sha": "46a94bf7abbd61c39a74f371b3c14350ae4b0dae07230e044f841d3aa311a2b0",
  "changes": [
-  "Một nút Cập nhật tất cả: cài plugin, bật lại, tải lại trang, cập nhật extension, bật đọc tin nhắn nếu có tích",
-  "Tự báo khi kho GitHub có bản mới"
+  "Nghiên cứu thị trường theo chủ đề, đo tốc độ và mức lặp, tìm câu hỏi, phản biện, ghi và đối chiếu dự báo ngay trên máy.",
+  "Sửa lịch sử xếp hạng, loại bài theo lượt, tách biến thể và Brain, ràng buộc phiên bản khi ghi kết quả.",
+  "Chấm căn cứ theo nhiều kênh, phát hiện góc kể trùng. Không yêu cầu đổi extension 1.12.0."
  ]
 }

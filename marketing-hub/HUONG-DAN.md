@@ -1,5 +1,15 @@
 # Marketing Hub cho Javis OS
 
+## Nghiên cứu thị trường · 1.13.0
+
+1. Mở **Nghiên cứu** rồi chọn **Xem mẫu minh họa**. Dữ liệu giả về nghề gốm chỉ tồn tại khi xem. Nút **Đọc lại kho** không mở trang mạng xã hội.
+2. Trong Brain cần dùng, tạo một chủ đề, chọn YouTube, TikTok hoặc Facebook. Điền câu hỏi, thị trường và 1–10 nguồn công khai cùng nền tảng. Dùng mỗi dòng một kênh cố định nếu muốn so nhiều tuần. Cụm từ phân cách bằng dấu phẩy được xét theo điều kiện khớp ít nhất một cụm. Mã thị trường do anh đặt, không xác thực vị trí người xem. Tạo chủ đề mới nếu đổi tập nguồn.
+3. Bấm **Quét một lượt** để kiểm tra trước. Chrome đã ghép sẽ dùng hạn mức đọc hiện có. Lịch 24 giờ trong 14 ngày chỉ chạy khi anh chọn. Sau lượt thành công, chờ ít nhất một giờ mới quét lại được. **Dừng lịch và việc chờ** vẫn để lượt đã nhận chạy xong. Lịch có thể bị trễ nếu Chrome đóng, hết hạn mức hoặc bị nền tảng yêu cầu đăng nhập.
+4. Kiểm tra số nguồn đọc được. Mỗi nguồn tối đa 20 bài mỗi lượt. Bình luận và ngày đăng phụ thuộc vào dữ liệu trang cho phép đọc. Dự án dùng các quan sát thu cho chính nó. Không tự nhập các lượt cũ thiếu ngữ cảnh hay xuất sang AVI. Nếu thiếu kênh, mở bằng chứng và nhập URL kênh đã kiểm chứng. Hai đường dẫn khác nhau vẫn có thể thuộc cùng chủ.
+5. Đối chiếu video gốc trước khi gắn nhãn tình tiết, kết thúc và bản đăng lại. Dùng cùng cách viết cho cùng một tình tiết. Đánh dấu câu hỏi đã được trả lời rồi lưu nhãn. Không suy diễn nội dung hình ảnh hay lời thoại từ tiêu đề.
+6. Chọn **Dùng để thử**, nhập dự đoán, lý do có thể sai, chỉ số, mốc cũ, mục tiêu và kỳ đo. Nên ghi cả bằng chứng riêng, chi phí tối đa và lúc cần dừng. **Chốt dự báo** lưu ảnh chụp số liệu và hai bảng chọn video cùng mẫu. Kỳ nghiên cứu tính từ lúc chốt, nên chốt sát giờ thử. Hết kỳ, ghi kết quả, giờ làm, chi phí và điều học được. Chỉ tiêu ròng mỗi giờ lấy hoa hồng đã đối soát trừ chi phí khác rồi chia cho số giờ. Số đã trừ trong hoa hồng không trừ lần nữa.
+7. Công cụ mkt_radar chỉ đọc tóm tắt trong Brain. Tính số, so sánh, lưu nhãn và dự báo chạy cục bộ. Trò chuyện, viết và kiểm tra kịch bản vẫn dùng quota như trước. Mục Nghiên cứu không tự gọi AI, dựng video, đăng bài hay nhắn tin.
+
 ## Cài đặt
 
 1. Javis phải đang đặt mật khẩu đăng nhập thì mới cho cài plugin. Mở **Năng lực**, vào trang **Công cụ**, chọn cài từ tệp .zip, chọn `marketing-hub.zip`, xem lại rồi xác nhận.
@@ -31,10 +41,10 @@ Dùng được trên cả Mac và Windows. Ví dụ Javis chạy trên Mac, mở
 
 1. Tab **Hướng nội dung**, gõ tên sản phẩm, bấm **Tìm hướng nội dung**. Hoặc nhắn trong chat: "Tìm hướng nội dung cho Bình giữ nhiệt".
 2. Để Chrome đã ghép mở, bật **Tự chạy** trong extension. Đóng trang Marketing Hub cũng được, Javis tự hẹn làm tiếp. Một lượt mất khoảng 10 phút, lâu hơn khi mạng xã hội trả lời chậm, vì Chrome cố ý đọc chậm.
-3. Đọc 3 tới 5 hướng. Hướng có số đo rõ hơn đứng trên. Bấm **Căn cứ** để xem video, số liệu và câu nói thật của người xem.
+3. Đọc 1 tới 5 hướng. Hướng có số đo rõ hơn đứng trên. Bấm **Căn cứ** để xem video, số liệu và câu nói thật của người xem.
 4. Bấm **Viết kịch bản hướng này**. Kịch bản có lời đọc, hình cho từng cảnh, câu lệnh tạo hình, nguồn của các sự thật và bài đăng viết sẵn.
 5. Sửa câu nếu cần, bấm **Duyệt**. **Chép lời đọc** để dán vào công cụ tạo giọng, **Chép phần hình** để dán vào công cụ tạo ảnh hoặc video.
-6. Đăng xong thì ghi kết quả. Đánh giá "Dùng được" hay "Không dùng được" kèm lý do, lượt sau AI đọc lại.
+6. Đăng xong, mở **Kết quả sau khi đăng**, chọn đúng bản, câu mở đầu, link và giờ đăng. Bấm **Gắn bài vừa đăng**. Đủ kỳ 1, 7, 14 hoặc 30 ngày thì chọn lại bài và ghi số đo. Đánh dấu **Đã đối soát** để đưa vào bài học. Có thể xác nhận một lần số tạm tính bằng cách ghi lại đúng kỳ. Đánh giá "Dùng được" hay "Không dùng được" kèm lý do, lượt sau AI đọc lại.
 
 "Bằng 3 lần mức thường của kênh" là so với lượt xem ở giữa (trung vị) của các video cùng dạng gần đây trên chính kênh đó. Dưới 5 video thì ghi là chưa so được. Video vừa đăng của kênh không tính vào mức thường, còn video quá 5 năm tuổi không được dùng làm số đo rõ, vì kênh khi đó đã khác.
 

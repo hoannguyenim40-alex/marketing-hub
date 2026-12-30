@@ -4,6 +4,7 @@ Dành cho người hoặc AI sửa mã. Người dùng thì xem mục Chỉnh s�
 
 | Muốn đổi | Vào đâu |
 |---|---|
+| Nghiên cứu, nhóm kênh, tốc độ, độ lặp, câu hỏi, dự báo | `marketing-hub/radar.py`, các thao tác `rd_*` trong `plugin.py` và `page.html` |
 | Chữ, nút, bố cục, màu của trang | `marketing-hub/page.html`. Mỗi tab là một khối `data-tab="Tên tab"`; màu ở `:root` đầu tệp |
 | Thứ tự, tên các mục ở thanh bên | `page.html`, dòng `const MENU` (tên phải khớp `data-tab`) |
 | Câu lệnh giao cho AI: trả lời, lọc khách, viết lại, đăng | `plugin.py`, bảng `ASK` |

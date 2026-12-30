@@ -44,15 +44,52 @@
   html { scrollbar-color: var(--line) transparent; } @media (max-height: 880px) and (min-width: 861px) { nav button { min-height: 32px; padding-block: 2px; } nav span { padding-top: 6px; } nav { gap: 1px; } }
   @media (max-width: 860px) { .shell { display: block; padding: 18px 14px 56px; } aside { position: static; max-height: none; overflow: visible; } h1 { margin-left: 0; } nav { display: flex; overflow-x: auto; margin-bottom: 14px; padding-bottom: 6px; } nav span { display: none; } nav button { white-space: nowrap; flex: none; } #extNow, #nt { margin: 0 0 14px; } section { padding: 18px 16px; } }
   @media (max-width: 620px) { .row, .pair { grid-template-columns: 1fr; } .acts { justify-content: start; } .kv { grid-template-columns: 1fr; gap: 2px; } .kv > dd { margin-bottom: 10px; } }
+  #rd { --accent-rd:light-dark(#135c57,#9bebe4); overflow-wrap:anywhere }
+  #rd .rdHead {display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap}
+  #rd .rdWide {flex:1 1 250px; min-width:0}
+  #rd .rdMark {color:var(--accent-rd);font-weight:650;font-size:13px;letter-spacing:.05em}
+  #rd .rdLead {border-inline-start:5px solid var(--accent-rd)}
+  #rd details {margin-top:14px}
+  #rd summary {cursor:pointer;font-weight:600}
+  #rd .rdStats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+  #rd .rdStats>div {padding:12px 14px;background:var(--soft);border-radius:11px}
+  #rd .rdStats strong {display:block;font-size:24px;color:var(--accent-rd);font-variant-numeric:tabular-nums}
+  #rd select,#rd input,#rd button,#rd label,#rd textarea {max-width:100%}
+  #rd .rdTest {padding:16px 0;border-top:1px solid var(--line);margin-top:14px}
+  #rd .rdCopy {white-space:pre-wrap;padding:12px;background:var(--soft);border-radius:8px}
+  #rd h3 {margin:18px 0 6px}
+  #rd .rdBig {font-size:25px;margin:7px 0}
+  @media(max-width:780px){#rd .rdStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="shell"><aside><h1>Marketing Hub</h1><nav role="tablist" id="tabs"></nav><div class="muted" id="extNow"></div><details id="nt"><summary>Ghi chỗ cần sửa</summary><form id="ntf"><textarea class="wide" name="text" rows="3" required aria-label="Chỗ cần sửa" placeholder="Ở mục này muốn đổi gì?"></textarea><button>Ghi lại</button></form></details></aside><main>
   <p id="msg" role="status" class="bad"></p>
   <section id="upCard" hidden></section>
+  <div data-tab="Nghiên cứu" id="rd">
+    <section>
+      <div class="rdHead"><div><h2>Nghiên cứu thị trường</h2><p class="muted">So hai kỳ 7 ngày · Phân tích ngay trên máy · Không gọi AI</p></div>
+      <button type="button" id="rdSample">Xem mẫu minh họa</button></div>
+      <div class="bar"><label class="rdWide">Chủ đề đang theo dõi<select class="wide" id="rdSelect"></select></label>
+      <button type="button" id="rdRefresh">Đọc lại kho</button></div>
+      <details id="rdNew"><summary>Tạo nghiên cứu</summary>
+      <form id="rdForm">
+        <div class="bar"><label class="rdWide">Chủ đề<input class="wide" name="name" minlength="2" maxlength="100" required placeholder="Ví dụ · Kỹ thuật làm gốm truyền thống"></label>
+        <label>Nền tảng<select name="platform"><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option></select></label>
+        <label>Thị trường<input name="market" required pattern="[A-Za-z]{2}" size="3" maxlength="2" value="VN"></label></div>
+        <div class="bar"><label class="rdWide">Câu hỏi nghiên cứu<input class="wide" name="objective" maxlength="160" placeholder="Khán giả cần lời giải thích nào?"></label></div>
+        <div class="bar"><label class="rdWide">Cụm từ cần có trong tiêu đề hoặc nhãn, cách nhau bằng dấu phẩy<input class="wide" name="keywords" maxlength="240" placeholder="Bỏ trống để xét toàn bộ mẫu"></label></div>
+        <div class="bar"><label class="rdWide">Nguồn công khai · 1–10 dòng, mỗi dòng một kênh, URL hoặc từ khóa<textarea rows="4" name="sources" required placeholder="@tenkenh&#10;gốm Bàu Trúc&#10;làm gốm không bàn xoay"></textarea></label></div>
+        <p class="muted">Nên dùng nhóm kênh ổn định. Thị trường là nhãn do anh đặt. Việc tạo chủ đề chưa mở Chrome.</p>
+        <button class="main">Lưu chủ đề</button>
+      </form></details>
+    </section>
+    <p id="rdError" role="alert" class="bad"></p>
+    <div id="rdBoard" aria-live="polite"></div>
+  </div>
   <div data-tab="Hướng nội dung"><section><h2>Sản phẩm nào?</h2><form id="ctNew"><div class="bar"><input name="product" required minlength="2" maxlength="160" aria-label="Tên sản phẩm" placeholder="Ví dụ: Bình giữ nhiệt"><button class="main">Tìm hướng nội dung</button></div>
       <details><summary>Có sẵn mã hàng hoặc thông số thì điền thêm</summary><div class="bar"><label>Mã hàng sẽ gắn link<input name="sku" maxlength="80"></label><label>Phiên bản<input name="variant" maxlength="120" placeholder="Ví dụ: 500 ml, nắp bật"></label></div>
         <textarea class="wide" name="spec" rows="3" style="margin-top:10px" aria-label="Thông số" placeholder="Thông số có căn cứ của đúng mẫu này, chép từ bao bì hoặc trang nhà bán"></textarea>
         <label class="muted"><input type="checkbox" name="ref_jp"> Tham khảo thêm cách kể của video Nhật</label></details></form>
-      <p class="muted">Chrome tìm trên TikTok và YouTube, AI rút ra 3 tới 5 hướng để anh chọn (2 lượt AI). Chọn hướng nào thì AI viết kịch bản đọc và hình cho hướng đó, một AI khác kiểm lại (2 lượt nữa). Không cần quay, không đăng gì cả.</p><p class="muted" id="ctChrome"></p></section>
+      <p class="muted">Chrome tìm trên TikTok và YouTube, AI rút ra 1 tới 5 hướng để anh chọn (thường 2 lượt AI). Chọn hướng nào thì AI viết kịch bản đọc và hình cho hướng đó, một AI khác kiểm lại (2 lượt nữa). Không cần quay, không đăng gì cả.</p><p class="muted" id="ctChrome"></p></section>
     <div id="content"></div></div>
   <div data-tab="Tổng quan"><section id="startBox"><h2 id="startTitle">Bắt đầu</h2><div id="start"></div></section>
     <section><h2>Đang chờ bạn</h2><div id="todo"></div></section>
@@ -160,10 +197,10 @@ const link = (url, text) => /^https:\/\//.test(url || "") ? el("a", { href: url,
 const nums = (i) => [["thích", i.likes], ["bình luận", i.comments], ["chia sẻ", i.shares], ["lượt xem", i.views]].filter(([, v]) => v != null).map(([k, v]) => `${v.toLocaleString("vi")} ${k}`).join(", ") || "không rõ số tương tác";
 
 const panels = [...document.querySelectorAll("[data-tab]")], TABS = {};
-const MENU = [["", ["Tổng quan"]], ["Nội dung", ["Hướng nội dung", "Cào bài viral", "Quét insight", "Kho bài"]], ["Tương tác", ["Đăng bài", "Bình luận", "Tin nhắn", "Khách tiềm năng", "Làm lần lượt"]], ["Theo dõi và sửa", ["Thống kê", "Chỉnh sửa", "Cài đặt"]]];
-let TAB = ""; function show(name) { TAB = name; panels.forEach((p) => { p.hidden = p.dataset.tab !== name; }); for (const [n, b] of Object.entries(TABS)) b.setAttribute("aria-selected", n === name); TABS[name].scrollIntoView({ block: "nearest", inline: "center" }); history.replaceState(null, "", "#" + encodeURIComponent(name)); }
+const MENU = [["", ["Tổng quan"]], ["Nội dung", ["Nghiên cứu", "Hướng nội dung", "Cào bài viral", "Quét insight", "Kho bài"]], ["Tương tác", ["Đăng bài", "Bình luận", "Tin nhắn", "Khách tiềm năng", "Làm lần lượt"]], ["Theo dõi và sửa", ["Thống kê", "Chỉnh sửa", "Cài đặt"]]];
+let TAB = ""; function show(name) { TAB = name; if(name==="Nghiên cứu")queueMicrotask(()=>research()); panels.forEach((p) => { p.hidden = p.dataset.tab !== name; }); for (const [n, b] of Object.entries(TABS)) b.setAttribute("aria-selected", n === name); TABS[name].scrollIntoView({ block: "nearest", inline: "center" }); history.replaceState(null, "", "#" + encodeURIComponent(name)); }
 for (const [title, names] of MENU) { if (title) $("tabs").append(el("span", { textContent: title })); for (const n of names) { const b = TABS[n] = btn(n, () => { show(n); scrollTo(0, 0); }), i = el("i"); b.setAttribute("role", "tab"); i.setAttribute("aria-hidden", "true"); b.append(i); $("tabs").append(b); } }
-const ICON = { "Tổng quan": "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "Hướng nội dung": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM15.500 8.500l-2 5-5 2 2-5z", "Cào bài viral": "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2.500-5 .3 1.500 1 2.300 2 2.500-.3-3 .1-6 1.500-8.500z", "Quét insight": "M17 10.500a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0zM15.500 15.500L20 20", "Kho bài": "M4 5h16v4H4zM5.500 9v10h13V9M10 13h4", "Đăng bài": "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3",
+const ICON = { "Nghiên cứu":"M3 19h18M5 16l5-6 4 3 6-9M15 4h5v5", "Tổng quan": "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "Hướng nội dung": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM15.500 8.500l-2 5-5 2 2-5z", "Cào bài viral": "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2.500-5 .3 1.500 1 2.300 2 2.500-.3-3 .1-6 1.500-8.500z", "Quét insight": "M17 10.500a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0zM15.500 15.500L20 20", "Kho bài": "M4 5h16v4H4zM5.500 9v10h13V9M10 13h4", "Đăng bài": "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3",
   "Bình luận": "M4 5h16v11h-8l-4 4v-4H4z", "Tin nhắn": "M12 4c5 0 8.500 3.300 8.500 7.700S17 19.400 12 19.400c-.9 0-1.800-.1-2.600-.3L6 21v-3.200c-1.600-1.400-2.500-3.500-2.500-6.100C3.500 7.300 7 4 12 4zM7.500 13.500l3.200-3.300 2.600 2 3.200-2.900", "Khách tiềm năng": "M15.500 8a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0zM5 20c.5-4 3-6 7-6s6.500 2 7 6", "Làm lần lượt": "M4 6l1.500 1.500L8 5M4 12.500L5.500 14 8 11.500M4 19l1.500 1.500L8 18M12 6h8M12 12.500h8M12 19h8", "Thống kê": "M5 20v-7M12 20V5M19 20V10", "Chỉnh sửa": "M4 8h8M16 8h4M4 16h4M12 16h8M14 6v4M10 14v4", "Cài đặt": "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100" };
 Object.values(TABS).forEach((b, i) => { b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true" style="--h:${(10 + i * 29) % 360}"><path d="${ICON[b.textContent]}"/></svg>`); });
 const badge = (n, v) => { TABS[n].lastChild.textContent = v || ""; };
@@ -322,10 +359,17 @@ function scriptView(b, d, go) {
   if (now && ["done", "fix"].includes(b.stage)) {
     const f = el("form", { className: "form", onsubmit: (e) => { e.preventDefault(); go("content_edit", { changes: Object.fromEntries(new FormData(f)) }); } }, ...[...p.hooks.map((h, i) => [h.id, `Mở đầu ${"AB"[i]}`, h.text]), ...p.scenes.flatMap((x, i) => [[x.id + ".voice", `Cảnh ${i + 1}, lời đọc`, x.voice], [x.id + ".visual", `Cảnh ${i + 1}, hình`, x.visual]])].map(([n, l, v]) => el("label", { className: "muted", style: "display:block" }, l, el("textarea", { className: "wide", name: n, rows: 2, value: v }))), el("button", { textContent: "Lưu thành bản mới và kiểm lại (1 lượt AI)" })); box.append(fold(id + "e", "Tự sửa lời đọc hoặc hình", f));
   }
-  if (ready) {
+  if ((b.versions||[]).some(v=>v.direction===d.id)) {
     const n = (name, label) => el("label", {}, label, el("input", { name, type: "number", min: 0, step: "any" })), mine = b.results.filter((o) => o.direction === d.name);
-    const x = el("form", { onsubmit: (e) => { e.preventDefault(); go("content_result", { direction: d.id, ...Object.fromEntries(new FormData(x)) }); } }, el("div", { className: "bar" }, el("label", { style: "flex:1 1 220px" }, "Link bài đã đăng", el("input", { name: "url", className: "wide" })), el("label", {}, "Mở đầu đã dùng", el("select", { name: "hook" }, new Option("Không nhớ", ""), new Option("A", "h1"), new Option("B", "h2"))), n("views", "Lượt xem"), n("clicks", "Nhấp"), n("orders", "Đơn hợp lệ"), n("commission", "Hoa hồng ròng"), n("hours", "Giờ làm"), el("button", { textContent: "Ghi kết quả" })));
-    box.append(fold(id + "x", `Kết quả sau khi đăng (${mine.length})`, x, el("ul", {}, ...mine.map((o) => el("li", {}, link(o.url, o.url || "Không có link"), el("div", { className: "muted", textContent: [["lượt xem", o.views], ["nhấp", o.clicks], ["đơn", o.orders], ["hoa hồng", o.commission], ["hoa hồng mỗi giờ", o.per_hour]].filter(([, v]) => v != null).map(([k, v]) => `${vn(v)} ${k}`).join(", ") || "chưa có số" }))))));
+    const ver=el("select",{name:"version"},...(b.versions||[]).filter(v=>v.direction===d.id).map(v=>new Option("Bản "+v.version,v.version)));
+    const period=el("select",{name:"period"},...[7,1,14,30].map(v=>new Option(v+" ngày",v)));
+    const x = el("form", { onsubmit: (e) => { e.preventDefault(); const payload=Object.fromEntries(new FormData(x));payload.published=Math.floor(new Date(payload.published).getTime()/1000); go(e.submitter?.value==="bind"?"content_bind":"content_result", { direction: d.id, ...payload }); } }, el("div", { className: "bar" }, el("label",{}, "Phiên bản đã đăng",ver),el("label",{},"Kỳ đo",period),el("label", { style: "flex:1 1 220px" }, "Link bài đã đăng", el("input", { name: "url",required:true, className: "wide" })),el("label",{},"Lúc đăng (giờ máy)",el("input",{type:"datetime-local",name:"published",required:true})), el("label", {}, "Mở đầu đã dùng", el("select", { name: "hook",required:true }, new Option("Chọn mở đầu", ""), new Option("A", "h1"), new Option("B", "h2"))), n("views", "Lượt xem"), n("clicks", "Nhấp"), n("orders", "Đơn hợp lệ"), n("commission", "Hoa hồng ròng"), n("cost","Chi phí khác"), n("hours", "Giờ làm"), el("label",{},el("input",{type:"checkbox",name:"confirmed"})," Đã đối soát"), el("button",{value:"bind",textContent:"Gắn bài vừa đăng"}),el("button", { textContent: "Ghi kết quả" })));
+    const bindings=(b.bindings||[]).filter(row=>row.direction===d.id).map(row=>btn("Dùng bài bản "+row.version+" · "+new Date(row.published*1000).toLocaleString("vi-VN")+" · "+row.url,()=>{
+      const z=new Date(row.published*1000);
+      x.elements.url.value=row.url;ver.value=row.version;x.elements.hook.value=row.hook;
+      x.elements.published.value=new Date(z.getTime()-z.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    }));
+    box.append(fold(id + "x", `Kết quả sau khi đăng (${mine.length})`, ...bindings,x, el("ul", {}, ...mine.map((o) => el("li", {}, link(o.url, "Bản "+o.version+" · "+(o.period?o.period+" ngày":"chưa rõ kỳ")+" · "+(o.confirmed?"đã xác nhận":"tạm tính")+" · "+(o.url || "Không có link")), el("div", { className: "muted", textContent: [["lượt xem", o.views], ["nhấp", o.clicks], ["đơn", o.orders], ["hoa hồng", o.commission], ["ròng mỗi giờ", o.per_hour]].filter(([, v]) => v != null).map(([k, v]) => `${vn(v)} ${k}`).join(", ") || "chưa có số" }))))));
   }
   return box;
 }
@@ -339,7 +383,7 @@ function contentCard(b, d) {
   b.directions.forEach((x, i) => {
     const seen = x.videos.map((k) => by[k]).filter(Boolean), top = [...seen].sort((p, q) => (q.lift || 0) - (p.lift || 0) || (q.views || 0) - (p.views || 0))[0], box = el("div", { className: "dir" }, el("h3", {}, `${i + 1}. ${x.name}`, el("span", { className: "tag", textContent: x.level_text }), el("span", { className: "tag", textContent: EFFORT[x.effort] })), el("p", { textContent: x.angle }), ...(top ? [el("p", { className: "muted", textContent: `Video mạnh nhất: ${measured(top)}.` })] : []),
       kv(["Vì sao có người xem", x.why_watch], ["Dựng bằng gì", x.visuals], ["Bán thế nào", x.sell], ["Coi chừng", x.risk]),
-      fold(id + x.id + "v", `Căn cứ (${seen.length} video, ${x.quotes.length} câu trích)`, el("ul", {}, ...seen.map((v) => el("li", {}, link(v.url, v.title || v.url), el("div", { className: "muted", textContent: `${measured(v)}, ${v.match_text}` })))), ...quotes(x.quotes)));
+      fold(id + x.id + "v", `Căn cứ (${seen.length} video, ${x.quotes.length} câu trích)`, el("ul", {}, ...seen.map((v) => el("li", {}, link(v.url, v.title || v.url), el("div", { className: "muted", textContent: `${measured(v)}, ${v.match_text}${v.recent_per_hour==null?"":" · "+v.recent_per_hour+" xem/giờ"}${v.speed_vs_previous==null?"":" · "+v.speed_vs_previous+"× tốc độ trước"}` })))), ...quotes(x.quotes)));
     if (x.script) box.append(b.chosen === x.id && WRITE.some(([k]) => k === b.stage) ? el("p", { className: "muted", textContent: "AI đang làm bản mới cho hướng này." }) : scriptView(b, x, go));
     if (free) box.append(el("div", { className: "bar" }, el("button", { type: "button", className: i || b.directions.some((y) => y.script) ? "" : "main", textContent: x.script ? "Viết lại hướng này (2 lượt AI)" : "Viết kịch bản hướng này (2 lượt AI)", onclick: () => go("content_choose", { direction: x.id }) })));
     card.append(box);
@@ -642,6 +686,136 @@ $("autoBtn").onclick = async () => {
   for (const j of q.jobs) { const r = await newWake(j, 0); if (r.ok) ids.push(r.id); else { say(`Chưa bật được: ${r.error || "không rõ lý do"}`); for (const id of ids) { const f = new FormData(); f.append("id", id); f.append("brain", j.brain); await fetch("/reminders/delete", { method: "POST", body: f }); } return; } }
   await act("auto_reply", { on: true, hours, ids });
 };
+// All research data is treated as text. Reports run only when the panel is requested.
+const research = (() => {
+  const select=$("rdSelect"), board=$("rdBoard"), issue=$("rdError");
+  const txt=(t,cls="",tag="p")=>el(tag,{className:cls,textContent:t});
+  const sub=t=>txt(t,"muted"), h=t=>txt(t,"","h3"), bar=(...xs)=>el("div",{className:"bar"},...xs);
+  const label=(t,n,wide=false)=>el("label",{className:wide?"rdWide":""},t,n);
+  const field=(name,title,placeholder="")=>label(title,el("input",{className:"wide",name,placeholder,maxLength:300}),true);
+  const num=(name,title,min=0)=>label(title,el("input",{name,type:"number",step:"any",min,required:true,style:"width:140px"}));
+  const options=(name,pairs)=>el("select",{name},...pairs.map(([k,t])=>new Option(t,k)));
+  const detail=(title,...nodes)=>el("details",{},el("summary",{textContent:title}),...nodes);
+  const val=(n,end="")=>n==null?"—":n.toLocaleString("vi-VN",{maximumFractionDigits:2})+end;
+  const date=t=>new Date(t*1000).toLocaleString("vi-VN");
+  let generation=0, offset=0, loaded=false;
+  function err(e) {issue.textContent=e.message || "Chưa lấy được báo cáo."; issue.scrollIntoView({block:"center"});}
+  async function api(action,more={}) {
+    const r=await fetch("/ext/marketing-hub/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,project:select.value,...more})});
+    const d=await r.json();
+    if(!r.ok || d.error) throw Error(d.error || "Yêu cầu thất bại");
+    return d;
+  }
+  async function update(id,reset=false) {
+    const seq=++generation;
+    issue.textContent="";
+    try {
+      if(reset || !loaded){
+        const d=await api("rd_list");
+        if(seq!==generation)return;
+        const prev=id||select.value;
+        select.replaceChildren(...d.projects.map(x=>new Option(x.name+" · "+x.platform+" · "+x.market,x.id)));
+        if(d.projects.some(p=>p.id===prev))select.value=prev;
+        $("rdNew").open=!d.projects.length;
+        loaded=true;
+        offset=0;
+      }
+      if(!select.value){board.replaceChildren(el("section",{},h("Chọn một câu hỏi trước khi chọn sản phẩm"),sub("Theo dõi một nhóm kênh, tìm cách kể bị lặp và ghi lại kết quả thử nghiệm. Bấm Xem mẫu minh họa để thử đọc báo cáo.")));return;}
+      const d=await api("rd_report",{offset});
+      if(seq===generation)render(d);
+    }catch(e){if(seq===generation){board.replaceChildren();err(e);}}
+  }
+  async function submit(action,more={},button) {
+    if(button)button.disabled=true;
+    const pid=select.value;
+    try{
+      const r=await api(action,more);
+      if(action==="rd_scan")tell("run");
+      if(action==="rd_create"){$("rdForm").reset(); await update(r.id,true);}
+      else if(select.value===pid)await update();
+    }catch(e){err(e);}
+    finally{if(button)button.disabled=false;}
+  }
+  const button=(text,action,more={})=>btn(text,e=>submit(action,more,e.currentTarget));
+  function form(action,more,...kids) {
+    return el("form",{onsubmit:e=>{
+      e.preventDefault();submit(action,{...more,...Object.fromEntries(new FormData(e.currentTarget))},e.submitter);
+    }},...kids);
+  }
+  function render(d) {
+    const {analysis:a,project:p}=d, sample=!!d.sample;
+    const stat=(name,v)=>el("div",{},txt(v,"","strong"),sub(name));
+    const top=el("section",{className:"rdLead"},
+      txt(sample?"MINH HỌA · DỮ LIỆU GIẢ · KHÔNG LƯU":p.name+"  /  "+p.market,"rdMark"),
+      txt(a.decision,"rdBig","h2"),txt(a.why),sub(p.objective),
+      el("div",{className:"rdStats"},stat("Video khớp quan sát trong 7 ngày",a.matched),stat("Kênh tăng tốc / đủ mốc",a.rising+" / "+a.comparable),
+          stat("Lặp tiêu đề hoặc tình tiết",val(a.repeat_rate,"%")),stat("Xem/ngày so với kỳ trước",val(a.change,"×"))),
+      sub(a.samples+" lần đo · "+a.channels+" kênh nhận diện được · "+a.unknown+" video chưa rõ kênh · "+a.common+" kênh so được hiệu suất."),
+      sub("Trên "+a.overlap+" kênh có mặt ở hai kỳ, số kênh có nội dung khớp chuyển từ "+a.reach[1]+" sang "+a.reach[0]+"."),
+      detail("Đọc số liệu",sub("Tăng tốc khi tốc độ xem giữa hai khoảng tăng ít nhất 25%, tính trung vị mỗi kênh. Dấu — là chưa đủ dữ liệu. So hiệu suất trong cùng kênh, tuổi theo ngày, loại trang và định dạng. Ngưỡng thử nghiệm chưa được hiệu chỉnh trên thị trường."),
+             sub("Tỷ lệ lặp dùng "+a.known+" video có kênh và nhãn hoặc tiêu đề đủ dài. Đã gắn tình tiết cho "+a.labelled+" video. Một kênh đăng nhiều lần vẫn chỉ tính một kênh.")));
+    const benchmark=(data)=>detail("Đối chiếu hai cách chọn video",
+      sub("Cùng tập video đủ mốc, mỗi cách chọn tối đa ba kênh. Điểm tương tác dùng số ở lần đo cuối. Tỷ số tốc độ so hai khoảng gần nhất."),
+      ...[["speed","Theo thay đổi tốc độ"],["score","Theo điểm tương tác"]].map(([field,title])=>el("div",{},h(title),
+         ...data[field].map(v=>el("p",{},link(v.url,v.title)," · "+v.channel+" · "+val(v.ratio,"×")+" · "+val(v.engagement," điểm"))))));
+    if(a.benchmark.speed.length)top.append(benchmark(a.benchmark));
+    if(sample)top.append(btn("Trở về dữ liệu của tôi",()=>update(null,true)));
+    else{
+      top.append(bar(...(d.pending?[button("Dừng lịch và việc chờ","rd_stop")]:[button("Quét một lượt","rd_scan"),button("Mỗi 24 giờ trong 14 ngày","rd_scan",{repeat:true})]),
+                  btn("Cập nhật báo cáo",()=>update())),
+        sub("14 ngày qua · "+d.usage.attempts+" lượt Chrome nhận việc · "+d.usage.kept+" số đo · 0 lượt gọi AI từ mục Nghiên cứu."),
+        sub("Nguồn đọc thành công gần nhất "+d.coverage+"/"+p.sources.length+". Mỗi lượt tối đa "+p.sources.length+" nguồn × 20 bài, dùng hạn mức Chrome hiện có. "+d.pending+" việc đang chờ hoặc chạy. Dừng lịch vẫn để việc đang chạy hoàn tất."),
+        detail("Nguồn và trạng thái",sub("Cụm từ · "+(p.keywords||"tất cả")),...p.sources.map(u=>el("p",{},link(u,u))),
+          ...d.jobs.map(j=>sub("#"+j.id+" · "+(STATUS[j.status]||j.status)+" · "+j.found+" bài · "+(j.finished?date(j.finished):date(j.run_at))+" "+(j.status==="failed"?j.note:"")))));
+    }
+    const evidence=el("section",{},txt("Cách kể và khoảng trống","","h2"),
+      sub(Object.entries(a.styles).map(([k,n])=>k+" ("+n+")").join(" · ")||"Chưa có nhãn."),
+      sub("Nhãn tự động dựa trên chữ trong tiêu đề. Mở từng video và xác nhận tình tiết ở phần Bằng chứng."),
+      h("Các nhóm giống nhau"),...(a.repeated.length?a.repeated.map(g=>el("div",{},txt(g.name),sub((g.verified?"Theo nhãn thủ công":"Theo tiêu đề")+" · "+g.count+" video · "+g.channels+" kênh"),bar(...g.urls.map((u,i)=>link(u,"Mẫu "+(i+1)))))):[sub("Chưa có nhóm trùng rõ trong mẫu.")]),
+      h("Câu hỏi cần kiểm tra"),sub("Chỉ hiện câu hỏi đã đọc và chưa được đánh dấu đã giải đáp. Đây là gợi ý kiểm chứng."),
+      ...a.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video",...(sample?[]:[btn("Dùng để thử",()=>{const f=document.getElementById("rdHyp"); f.value=g.question;f.focus();})]))),
+      h("Điều có thể làm nhận định sai"),txt(a.counter),
+      ...a.contrasts.map((x,i)=>el("p",{},i?"Kênh tăng chậm hơn · ":"Tỷ số tốc độ cao nhất · ",link(x.url,x.title), " · "+x.channel+" · "+val(x.ratio,"×"))),...a.caution.map(sub));
+    board.replaceChildren(top,evidence);
+    if(sample)return;
+    const cards=el("section",{},txt("Bằng chứng · "+a.videos+" video trong 14 ngày","","h2"),sub("Mở video để so hình, lời thoại và kết thúc. Cùng nhãn tình tiết và kết thúc được xếp chung."));
+    for(const x of a.cards) {
+      const f=form("rd_tag",{key:x.key},bar(field("plot","Tình tiết"),field("ending","Kết thúc"),field("owner","Xác minh URL kênh đăng","Tùy chọn")),
+        bar(label("Câu hỏi đã có lời giải · mỗi dòng một câu",el("textarea",{name:"answer",rows:2,maxLength:600}),true)),
+        bar(label("Bản đăng lại · loại khỏi phân tích",el("input",{name:"duplicate",type:"checkbox",checked:x.duplicate})),el("button",{textContent:"Lưu nhãn"})));
+      for(const k of ["plot","ending","answer","owner"])f.elements.namedItem(k).value=x[k];
+      cards.append(detail((x.duplicate?"Đăng lại · ":!x.match?"Ngoài mẫu · ":"")+x.title,link(x.url,"Mở nguồn"),sub((x.channel||"Chưa rõ kênh")+" · "+x.points+" mốc · "+val(x.speed," xem/giờ")+" · tốc độ so với trước "+val(x.ratio,"×")+" · Thấy lần đầu trong mẫu "+date(x.first)+" · Đo "+date(x.observed)),
+        sub((x.posted?"Đăng khoảng "+date(x.posted):"Chưa rõ ngày đăng")+" · "+x.style+" · "+x.comments.length+" câu hỏi"),...x.comments.map(q=>btn("Đã giải đáp · "+q,()=>{const a=f.elements.answer;a.value=[a.value,q].filter(Boolean).join("\n");})), f));
+    }
+    if(a.videos>20)cards.append(bar(...(offset?[btn("Trang trước",()=>{offset-=20; update();})]:[]),sub("Trang "+(1+offset/20)),...(offset+20<a.videos?[btn("Trang sau",()=>{offset+=20;update();})]:[])));
+    const trial=el("section",{},txt("Thử nghiệm có đối chứng","","h2"),sub("Chốt dự báo trước khi đăng. Mỗi lần thử chỉ thay một yếu tố. Kỳ đo tính từ lúc chốt. Nếu đặt ngân sách, vượt mức sẽ tính là chưa đạt."),
+      form("rd_plan",{},bar(label("Điều dự đoán",el("textarea",{id:"rdHyp",name:"hypothesis",rows:2,required:true,minLength:8,maxLength:300}),true),
+          label("Lý do dự đoán có thể sai",el("textarea",{name:"counter",rows:2,required:true,minLength:8,maxLength:300}),true)),
+        bar(field("proof","Bằng chứng riêng anh có thể đưa ra","Ví dụ · Đo cùng một mẫu đất ở hai nhiệt độ"),field("stop","Khi nào dừng thử","Ví dụ · Hai lần không vượt mốc")),
+        bar(label("Ngân sách tối đa (đồng, tùy chọn)",el("input",{name:"budget",type:"number",min:0,step:1})),label("Chỉ số",options("metric",Object.entries(d.metrics))),label("Kỳ đo",options("days",[7,1,14,30].map(n=>[n,n+" ngày"]))),
+          num("baseline","Mức tham chiếu",-1e12),num("target","Mục tiêu",-1e12),el("button",{className:"main",textContent:"Chốt dự báo"}))));
+    if(d.lessons.length)trial.append(h("Bài học theo từng mục tiêu"),...d.lessons.map(l=>el("div",{},txt(l.metric+" · "+l.days+" ngày · "+l.decision+" · đạt "+l.hits+"/"+l.n+" · chênh lệch trung vị "+val(l.delta)),sub(l.advice+" "+l.memo))));
+    for(const t of d.tests){
+      const x=el("div",{className:"rdTest"},txt(t.hypothesis,"","b"),sub(t.counter),sub(d.metrics[t.metric]+" · "+t.baseline+" → "+t.target+" · "+t.days+" ngày"),
+        detail("Dự báo lúc chốt · "+date(t.created),txt(t.snapshot.decision+" · "+t.snapshot.why),...t.snapshot.caution.map(sub),...t.snapshot.sources.map((u,i)=>link(u,"Nguồn "+(i+1)+" "))));
+      if(t.snapshot.benchmark?.speed.length)x.append(benchmark(t.snapshot.benchmark));
+      if(t.snapshot.proof)x.append(sub("Bằng chứng riêng · "+t.snapshot.proof));
+      if(t.snapshot.stop)x.append(sub("Dừng khi · "+t.snapshot.stop));
+      if(t.snapshot.budget!=null)x.append(sub("Ngân sách · "+val(t.snapshot.budget," đồng")));
+      if(t.finished)x.append(txt((t.over?"Vượt ngân sách":t.hit?"Đạt":"Chưa đạt")+" · "+val(t.measured)+" · "+t.memo),sub(t.hours+" giờ · chi phí "+val(t.cost," đồng")));
+      else if(t.due>Date.now()/1000)x.append(sub("Ghi kết quả từ "+date(t.due)));
+      else x.append(form("rd_outcome",{trial:t.id},bar(...(t.metric==="profit"?[num("net","Hoa hồng đã đối soát")]:t.metric==="finish"?[num("measured","Xem hết (%)")]:[num("views","Lượt xem",1),num("actions",t.metric==="follow"?"Theo dõi mới":"Lượt chia sẻ")]),num("cost","Chi phí (đồng)"),num("hours","Giờ làm",.01)),bar(field("memo","Điều học được"),el("button",{textContent:"Ghi kết quả"}))));
+      trial.append(x);
+    }
+    board.append(trial,cards);
+  }
+  $("rdForm").onsubmit=e=>{e.preventDefault();submit("rd_create",Object.fromEntries(new FormData(e.currentTarget)),e.submitter);};
+  select.onchange=()=>{offset=0;update();};
+  $("rdRefresh").onclick=()=>update(null,true);
+  $("rdSample").onclick=async()=>{try{const seq=++generation;const d=await api("rd_sample");if(seq===generation)render(d);}catch(e){err(e);}};
+  return ()=>update(null,true);
+})();
+
 tell("hello"); setInterval(() => document.hidden || tell("hello"), 5000);
 load().then(() => { if (!want && !DATA?.devices.length) show("Tổng quan"); peek(); setTimeout(() => DATA && drawUp(), 6500); }); const timer = setInterval(() => document.hidden || load(), 10000);
 </script>

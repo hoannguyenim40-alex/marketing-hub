@@ -94,6 +94,13 @@ CREATE TABLE IF NOT EXISTS observations(
 CREATE INDEX IF NOT EXISTS observations_video ON observations(video_key, observed_at);
 CREATE INDEX IF NOT EXISTS observations_run ON observations(run_id);
 CREATE TABLE IF NOT EXISTS job_items(job INTEGER, item INTEGER, lift REAL, lift_basis TEXT, PRIMARY KEY(job, item));
+CREATE TABLE IF NOT EXISTS job_exclusions(job INTEGER,item INTEGER,PRIMARY KEY(job,item));
+CREATE TRIGGER IF NOT EXISTS item_cleanup AFTER DELETE ON items BEGIN
+  DELETE FROM job_exclusions WHERE item=OLD.id;
+  DELETE FROM job_items WHERE item=OLD.id;
+END;
+CREATE INDEX IF NOT EXISTS obs_job ON observations(job_id, video_key);
+CREATE INDEX IF NOT EXISTS membership ON job_items(item,job);
 CREATE TABLE IF NOT EXISTS chats(
   id INTEGER PRIMARY KEY, chrome TEXT, thread TEXT, path TEXT, who TEXT DEFAULT '', request INTEGER DEFAULT 0,
   history TEXT DEFAULT '[]', sig TEXT DEFAULT '', snip TEXT DEFAULT '', status TEXT, reply TEXT DEFAULT '', why TEXT DEFAULT '',
@@ -372,7 +379,7 @@ class Store:
         with self.db() as c:
             done = c.execute("UPDATE jobs SET status=?, finished=?, note=?, found=?, kept=? WHERE id=? AND "
                              "status='running'", (status, now, note, found, kept, job["id"])).rowcount
-            if done and job["repeat_h"] and not 0 < job["until"] < now + job["repeat_h"] * 3600:
+            if done and job["repeat_h"] and c.execute("SELECT repeat_h FROM jobs WHERE id=?", (job["id"],)).fetchone()[0] and not 0 < job["until"] < now + job["repeat_h"] * 3600:
                 self._add_job(c, {**{k: job[k] for k in JOB_COPY}, "run_at": now + job["repeat_h"] * 3600})
 
     def next_job(self, device: dict, hour: int):
@@ -385,6 +392,9 @@ class Store:
             return None
         for j in self.rows("SELECT * FROM jobs WHERE status='waiting' AND run_at<=? AND chrome IN ('',?) AND (kind<>'groups' OR ?<>'') ORDER BY id",
                            (now, device["name"], device["ext"])):
+            if j["origin"] == "radar" and j["until"] and j["until"] <= now:
+                self.run("UPDATE jobs SET status='cancelled',repeat_h=0 WHERE id=? AND status='waiting'", (j["id"],))
+                continue
             if self.paused_until(j["platform"]) or not (j["chrome"] or self.takes(device["name"], j["kind"])):
                 continue
             if j["kind"] == "msg" and not self.may_read_chats(device, hour):
@@ -406,6 +416,12 @@ class Store:
     def save_item(self, it: dict, job_id=None) -> int:
         """Thêm bài, hoặc cập nhật số tương tác nếu link đã có."""
         with self.db() as c:
+            # Keep the existing URL for a previously saved alias (no migration of old folders).
+            canonical = it["url"].rstrip("/")
+            if it.get("avi_url"):
+                old = c.execute("SELECT url FROM items WHERE url IN (?,?) ORDER BY id LIMIT 1", (canonical, canonical+"/")).fetchone()
+                if old:
+                    it = {**it,"url":old["url"]}
             c.execute(
                 "INSERT INTO items(platform,url,author,text,likes,comments,shares,views,score,posted,images,"
                 "comment_texts,job,saved,lift,author_url,lift_basis,posted_ts,comments_state,numbers_from,images_missing,video_src) VALUES(:platform,:url,:author,:text,:likes,:comments,:shares,:views,:score,"
@@ -416,7 +432,7 @@ class Store:
                 "shares=COALESCE(excluded.shares,shares), views=COALESCE(excluded.views,views), "
                 "lift=CASE WHEN excluded.job IS NULL THEN lift ELSE excluded.lift END, "
                 "lift_basis=CASE WHEN excluded.job IS NULL THEN lift_basis ELSE excluded.lift_basis END, "
-                "posted_ts=COALESCE(posted_ts,excluded.posted_ts), posted=CASE WHEN posted='' THEN excluded.posted ELSE posted END, "
+                "author=COALESCE(NULLIF(excluded.author,''),author), posted_ts=COALESCE(excluded.posted_ts,posted_ts), posted=COALESCE(NULLIF(excluded.posted,''),posted), "
                 "comments_state=CASE WHEN excluded.comments_state='read' OR comments_state<>'read' THEN excluded.comments_state "
                 "ELSE comments_state END, "
                 "numbers_from=CASE WHEN excluded.numbers_from<>'' THEN excluded.numbers_from ELSE numbers_from END, "
@@ -435,7 +451,7 @@ class Store:
             # Điểm luôn tính từ đúng các số đang hiện, không giữ lại điểm cao nhất của lần trước.
             c.execute("UPDATE items SET score=? WHERE id=?", (score_of(*(row[k] for k in COUNTERS)), row["id"]))
             if job_id:
-                c.execute("INSERT OR REPLACE INTO job_items VALUES(?,?,?,?)", (job_id, row["id"], row["lift"], row["lift_basis"]))
+                c.execute("INSERT OR REPLACE INTO job_items(job,item,lift,lift_basis) VALUES(?,?,?,?)", (job_id, row["id"], row["lift"], row["lift_basis"]))
             return row["id"]
 
     # ---- lịch sử quan sát: chỉ ghi thêm, không sửa, không gộp ----
@@ -448,7 +464,7 @@ class Store:
                 asked = [redact(t, 200) for t in said if _QUESTION.search(t)][:20]
                 if (job or {}).get("origin") == "huong":     # tìm hướng nội dung cần cả lời chê, không chỉ câu hỏi
                     asked += [t for t in (redact(x, 200) for x in said if not _QUESTION.search(x)) if len(t) >= 15][:20]
-                channel = it.get("channel") or "".join(re.findall(r"^https://www\.tiktok\.com/@[\w.-]+(?=/)", it["url"]))
+                channel = it.get("channel") or (it.get("author_url") if it["platform"]=="facebook" else "") or "".join(re.findall(r"^https://www\.tiktok\.com/@[\w.-]+(?=/)", it["url"]))
                 n += c.execute(
                     "INSERT OR IGNORE INTO observations(event_key,job_id,run_id,platform,video_key,url,observed_at,posted_at,"
                     "posted_precision,source_view,likes,comments,shares,views,coverage,comments_state,title,questions,"
