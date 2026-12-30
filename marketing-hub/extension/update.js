@@ -50,7 +50,7 @@ async function write(dir, files) {
   if (r.d.version === mine) { $("info").textContent = `Đang dùng bản ${mine}, đã khớp với plugin trong Javis. Muốn có bản mới hơn, cập nhật plugin trong Javis trước.`; return; }
   $("info").textContent = `Đang dùng ${mine}, Javis có bản ${r.d.version}.`;
   $("go").hidden = $("help").hidden = false;
-  $("go").onclick = async () => {
+  const go = $("go").onclick = async () => {
     $("go").disabled = true;
     let dir;
     try {
@@ -67,4 +67,7 @@ async function write(dir, files) {
       $("go").disabled = false;
     }
   };
+  // Mở từ nút Cập nhật của Marketing Hub và Chrome còn nhớ quyền vào thư mục: làm luôn, khỏi bấm thêm.
+  const dir = location.hash === "#auto" && await store("readonly", (s) => s.get("dir")).catch(() => null);
+  if (dir && await dir.queryPermission({ mode: "readwrite" }).catch(() => "") === "granted") go();
 })();

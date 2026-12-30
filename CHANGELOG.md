@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.12.0
+
+- Một nút Cập nhật tất cả: cài plugin, bật lại, tải lại trang, cập nhật extension, bật đọc tin nhắn nếu có tích
+- Tự báo khi kho GitHub có bản mới
+
 ## 1.11.0
 
 - Tin nhắn của nick cá nhân: Chrome đọc tin mới và tin nhắn đang chờ, AI soạn theo đoạn chat trước, bạn duyệt rồi tự bấm gửi. Mặc định tắt, bật riêng từng nick

@@ -34,6 +34,7 @@
   .kv { display: grid; grid-template-columns: 150px 1fr; gap: 10px 18px; margin: 14px 0; } .kv > dt { color: var(--muted); font-size: 14px; } .kv > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .big { font-size: 20px; line-height: 1.4; font-weight: 600; margin: 8px 0 2px; } .steps { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); } .steps b { color: var(--ink); font-weight: 600; background: var(--rb2) 0 100% / 100% 2px no-repeat; padding-bottom: 3px; }
   .dir { border-top: 1px solid var(--line); padding: 20px 0 6px; margin-top: 18px; } .dir h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; line-height: 1.45; } .script { border-left: 4px solid; border-image: linear-gradient(#f0879b, #f0a468, #dcbc45, #74c583, #5bbccb, #7fa3ee, #a98be8) 1; padding-left: 18px; margin: 18px 0; } .scene { padding: 10px 0; border-top: 1px solid var(--line); }
+  main #upCard { margin: 0 0 18px; } .tick { display: flex; gap: 9px; align-items: flex-start; margin: 10px 0 14px; max-width: 74ch; } .tick input { margin-top: 5px; flex: none; }
   .talk { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; } .line { align-self: flex-start; max-width: 78%; padding: 6px 11px; border-radius: 14px; background: light-dark(#f1eef6, #2b2836); overflow-wrap: anywhere; } .line.me { align-self: flex-end; background: light-dark(#e2ecff, #2c3a58); } .chain { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 4px 0 12px; } .chain label { width: 100%; margin: 0; }
   details { margin-top: 10px; } summary { cursor: pointer; font-weight: 500; width: fit-content; } summary::marker { color: light-dark(#d9637f, #ff9db3); } summary:hover { text-decoration: underline; text-underline-offset: 4px; } details li { margin: 6px 0; } blockquote { margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--line); }
   .plats { border: 0; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .plats legend { font-size: 13.5px; font-weight: 500; padding: 0; margin-bottom: 6px; } .plats .who { min-height: 56px; }
@@ -46,6 +47,7 @@
 </style>
 <div class="shell"><aside><h1>Marketing Hub</h1><nav role="tablist" id="tabs"></nav><div class="muted" id="extNow"></div><details id="nt"><summary>Ghi chỗ cần sửa</summary><form id="ntf"><textarea class="wide" name="text" rows="3" required aria-label="Chỗ cần sửa" placeholder="Ở mục này muốn đổi gì?"></textarea><button>Ghi lại</button></form></details></aside><main>
   <p id="msg" role="status" class="bad"></p>
+  <section id="upCard" hidden></section>
   <div data-tab="Hướng nội dung"><section><h2>Sản phẩm nào?</h2><form id="ctNew"><div class="bar"><input name="product" required minlength="2" maxlength="160" aria-label="Tên sản phẩm" placeholder="Ví dụ: Bình giữ nhiệt"><button class="main">Tìm hướng nội dung</button></div>
       <details><summary>Có sẵn mã hàng hoặc thông số thì điền thêm</summary><div class="bar"><label>Mã hàng sẽ gắn link<input name="sku" maxlength="80"></label><label>Phiên bản<input name="variant" maxlength="120" placeholder="Ví dụ: 500 ml, nắp bật"></label></div>
         <textarea class="wide" name="spec" rows="3" style="margin-top:10px" aria-label="Thông số" placeholder="Thông số có căn cứ của đúng mẫu này, chép từ bao bì hoặc trang nhà bán"></textarea>
@@ -116,7 +118,7 @@
   <div data-tab="Chỉnh sửa"><section><h2>Dặn AI làm theo ý bạn</h2><p class="muted">Viết bằng lời thường. Lời dặn có tác dụng từ lượt AI kế tiếp và vẫn còn khi cập nhật plugin. Cách trả lời bình luận thì đặt riêng cho từng Trang ở tab Bình luận.</p><div id="rules"></div></section>
     <section><h2>Chỗ cần sửa trong plugin</h2><p class="muted">Đang dùng mà thấy chỗ nào chưa ưng, mở Ghi chỗ cần sửa ở thanh bên và viết một câu. Gom vài chỗ rồi chép một lần, dán cho người sửa plugin.</p><div id="notes"></div>
       <div class="bar" id="noteBar"><button class="main" type="button" id="noteCopy">Chép tất cả để gửi</button><button type="button" id="noteClear">Đã sửa xong, xoá hết</button></div></section>
-    <section><h2>Cập nhật plugin</h2><p id="upInfo"></p><div class="bar"><label class="btn" id="upPick">Chọn tệp bản mới (.zip)<input type="file" id="upFile" accept=".zip" hidden></label><button type="button" id="upCheck" hidden>Tìm bản mới trên GitHub</button><button class="main" type="button" id="upGo" hidden></button><a class="btn main" id="upOn" href="/#p=plugins" target="_top" hidden>Mở trang Công cụ để bật lại</a></div><div id="upNotes"></div></section></div>
+    <section><h2>Cập nhật plugin</h2><p id="upInfo"></p><div class="bar"><label class="btn" id="upPick">Chọn tệp bản mới (.zip)<input type="file" id="upFile" accept=".zip" hidden></label><button type="button" class="main" id="upCheck" hidden>Cập nhật tất cả</button><button class="main" type="button" id="upGo" hidden></button><a class="btn main" id="upOn" href="/#p=plugins" target="_top" hidden>Mở trang Công cụ để bật lại</a></div><div id="upNotes"></div></section></div>
   <div data-tab="Cài đặt"><section><h2>Tự kiểm bộ đọc</h2><p class="muted">Mở thử 7 nền tảng và đọc vài bài để biết chỗ nào chạy tốt, chỗ nào hỏng.</p>
       <div class="bar"><button class="main" type="button" id="ck">Kiểm tra 7 nền tảng</button><a class="btn" href="/ext/marketing-hub/report.json">Tải gói báo lỗi</a></div><div id="checks"></div>
       <p class="muted">Gói báo lỗi chỉ có bộ khung của trang: chữ và số trong bài đã được che. Gửi gói này cho người sửa plugin khi có nền tảng bị hỏng.</p></section>
@@ -145,10 +147,10 @@ let EXT = null;
 const tell = (what, kinds) => window.postMessage({ mkt: "ask", do: what, kinds }, location.origin);
 window.addEventListener("message", (e) => { if (e.source === window && e.origin === location.origin && e.data?.mkt === "answer") { EXT = e.data.ok ? e.data : null; drawExt(); } });
 function drawExt() {
-  const old = EXT && DATA && EXT.version !== DATA.extension;
+  const old = EXT && DATA && EXT.version !== DATA.extension; if (DATA) drawUp();
   $("extNow").replaceChildren(EXT ? `Chrome này: ${EXT.name && DATA?.devices.length && !DATA.devices.some((x) => x.name === EXT.name) ? "đã đổi tên" : EXT.name || "đã ghép"}. ${(EXT.state || "Đang rảnh").replace(/\.+$/, "")}.` : DATA?.devices.some((x) => !x.ext) ? `Extension trên Chrome đang là bản cũ. Bấm biểu tượng Marketing Hub trên thanh Chrome, bấm Cập nhật extension lên ${DATA.extension}, rồi tải lại trang này.` : DATA?.devices.length ? `Chrome này chưa ghép ở địa chỉ này: việc xếp ở đây sẽ do ${DATA.devices.map((x) => x.name).join(" hoặc ")} làm.` : "Chưa ghép Chrome.",
     ...(!EXT && DATA?.devices.length ? [btn("Ghép Chrome này", () => { opened.add("start").add("again"); sigs.start = ""; drawHub(DATA); show("Tổng quan"); scrollTo(0, 0); })] : []),
-    ...(EXT && !EXT.auto ? [btn("Bật tự chạy", () => tell("auto"))] : []), ...(old ? [btn(`Cập nhật extension lên ${DATA.extension}`, () => tell("update"))] : []));
+    ...(EXT && !EXT.auto ? [btn("Bật tự chạy", () => tell("auto"))] : []), ...(old && !newer(DATA.extension, EXT.version) ? [btn(`Đổi extension về bản ${DATA.extension}`, () => tell("update"))] : []));
 }
 const begin = (kinds) => { if (EXT) { tell("assist", kinds); say(""); } else say("Trên Chrome đã ghép, bấm biểu tượng Marketing Hub rồi bấm Bắt đầu làm lần lượt."); };
 const btn = (text, fn) => el("button", { textContent: text, onclick: fn, type: "button" });
@@ -418,31 +420,99 @@ $("upFile").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return; fresh(); $("upInfo").textContent = `Đang xem ${f.name}…`;
   try {
     const i = staged = await inspect(f), now = DATA.version;
-    if (newer(i.version, now)) offer(`Tệp là bản ${i.version}, đang dùng ${now}. Dữ liệu và lời dặn giữ nguyên.`, `Cài bản ${i.version}`);
-    else if (newer(now, i.version)) offer(`Tệp là bản ${i.version}, cũ hơn bản đang dùng ${now}. Dữ liệu giữ nguyên.`, `Lùi về bản ${i.version}`);
-    else offer(`Tệp cùng số phiên bản với bản đang dùng (${now}).`, "Cài lại từ tệp này");
+    if (newer(i.version, now)) offer(`Tệp là bản ${i.version}, đang dùng ${now}. Dữ liệu và lời dặn giữ nguyên.`, `Cài và bật lại bản ${i.version}`);
+    else if (newer(now, i.version)) offer(`Tệp là bản ${i.version}, cũ hơn bản đang dùng ${now}. Dữ liệu giữ nguyên.`, `Lùi về bản ${i.version} và bật lại`);
+    else offer(`Tệp cùng số phiên bản với bản đang dùng (${now}).`, "Cài lại từ tệp này và bật lại");
   } catch (x) { $("upInfo").textContent = `Chưa đọc được tệp: ${x.message}.`; }
 };
-$("upCheck").onclick = async () => {
+async function latest() {
+  const r = await raw("version.json"); if (!r.ok) throw new Error(r.status === 404 ? "không thấy bản nào trong kho. Kho phải để công khai" : `GitHub trả mã ${r.status}`);
+  const v = await r.json(); if (!/^\d+\.\d+\.\d+$/.test(v.version) || !/^[0-9a-f]{64}$/.test(v.sha256)) throw new Error("tệp version.json trong kho không hợp lệ");
+  return v;
+}
+// Một nút cập nhật hết: cài plugin, bật lại, tải lại trang, cập nhật extension, bật đọc tin nhắn nếu có tích.
+// Trang tải lại giữa chừng nên việc dở được nhớ trong trình duyệt này, tối đa 1 giờ.
+const keep = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* trình duyệt chặn lưu */ } };
+const kept = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const UP = "marketing-hub-up", SEEN = "marketing-hub-seen", opened_at = Date.now();
+const pending = () => { const u = kept(UP); return u && Date.now() - u.at < 36e5 ? u : null; };
+const plan = (more) => keep(UP, { ...pending(), ...more, at: Date.now() });
+let avail = null, working = false, finished = "";
+function card(sig, title, text, ...kids) {
+  const c = $("upCard"); c.hidden = false; if (c.dataset.sig === sig) return; c.dataset.sig = sig;
+  c.replaceChildren(el("h2", { textContent: title }), el("p", { textContent: text }), ...kids.filter(Boolean));
+}
+// Chỉ hỏi cho nick của Chrome đang mở trang và chưa từng đặt. Tích sẵn khi chỉ có một Chrome; nhiều nick thì chủ tự chọn.
+function msgTick() {
+  const name = EXT?.name;
+  if (!name || !DATA.msg[name] || DATA.msg[name].set) return null;
+  return el("label", { className: "tick" }, el("input", { type: "checkbox", value: name, checked: DATA.devices.length === 1 }), ` Bật luôn đọc tin nhắn Messenger cho "${name}": đọc chat riêng có tin mới, kể cả của người thân; có thể làm hiện Đã xem`);
+}
+// Đọc đúng ô đang hiện trên màn hình: chỉ bật khi ô đó còn tích.
+const wantMsg = () => $("upCard").hidden ? "" : $("upCard").querySelector(".tick input:checked")?.value || "";
+const extUpdate = () => { plan({ told: 1, ...($("upCard").querySelector(".tick") ? { msg: wantMsg() } : {}) }); $("upCard").dataset.sig = ""; tell("update"); drawUp(); };
+function drawUp() {
+  if (working) return;
+  const u = pending(), old = EXT && newer(DATA.extension, EXT.version), others = DATA.devices.filter((x) => x.name !== EXT?.name && newer(DATA.extension, x.ext || "0")).map((x) => x.name);
+  if (finished) return card("xong" + finished, "Đã cập nhật xong", finished + (others.length ? ` Chrome khác còn bản cũ: ${others.join(", ")}. Mở trang này trên Chrome đó để cập nhật nốt.` : ""), el("div", { className: "bar" }, btn("Đóng", () => { finished = ""; $("upCard").hidden = true; })));
+  if (old) {
+    if (u?.auto && !u.told) { extUpdate(); return; }
+    return card("ext" + !!u?.told + EXT.name + EXT.version, "Còn một bước: extension", u?.told ? `Trang cập nhật extension vừa mở. Nếu Chrome hỏi thì bấm Cho phép, xong nó tự quay lại đây.` : `Plugin đã là bản ${DATA.version}, extension trên Chrome này còn bản ${EXT.version}.`,
+      !u?.told && msgTick(), el("div", { className: "bar" }, Object.assign(btn(u?.told ? "Mở lại trang cập nhật extension" : "Cập nhật nốt", extUpdate), { className: u?.told ? "" : "main" })));
+  }
+  if (u && EXT) return finish(u);
+  if (u?.told) return card("cho", "Còn một bước: extension", "Đang chờ extension tải lại… Quá nửa phút chưa xong thì mở chrome://extensions, xem Chế độ dành cho nhà phát triển và Marketing Hub có đang bật không, rồi tải lại trang này.");
+  if (u && Date.now() - opened_at > 6000) { keep(UP); finished = `Plugin đang là bản ${DATA.version}.`; return drawUp(); }
+  if (avail && newer(avail.version, DATA.version)) return card("moi" + avail.version + EXT?.name, `Có bản mới ${avail.version}`, "Một lần bấm: cài plugin, bật lại, rồi cập nhật extension. Dữ liệu và lời dặn giữ nguyên.",
+    el("ul", {}, ...(avail.changes || []).map((c) => el("li", { textContent: c }))), msgTick(),
+    el("div", { className: "bar" }, Object.assign(btn("Cập nhật tất cả", updateAll), { className: "main" }), btn("Để sau", () => { keep(SEEN, { ...kept(SEEN), skip: avail.version }); avail = null; $("upCard").hidden = true; })));
+  $("upCard").hidden = true;
+}
+async function finish(u) {
+  working = true; let more = "";
+  if (u.msg) {
+    card("tin", "Sắp xong", "Đang bật đọc tin nhắn…");
+    for (let i = 0; i < 15 && !DATA.msg[u.msg]?.ready; i++) { await new Promise((r) => setTimeout(r, 1000)); await load(); }
+    const m = DATA.msg[u.msg]; more = m?.ready && await act("msg_set", { name: u.msg, on: true, scope: m.scope, every: String(m.every), from: m.from, to: m.to, most: m.most }) ? ` Đã bật đọc tin nhắn cho "${u.msg}", tắt hoặc chỉnh ở tab Tin nhắn.` : " Chưa bật được đọc tin nhắn, bật tay ở tab Tin nhắn.";
+  }
+  keep(UP); finished = `Plugin bản ${DATA.version}, extension bản ${EXT?.version || DATA.extension}.${more}`; working = false; drawUp();
+}
+// Javis tắt plugin mỗi khi đổi mã để chủ tự bật. Nút này là cú bấm bật đó: chỉ chạy khi chủ bấm, sau khi mã SHA-256 và tên gói đã khớp.
+async function install() {
+  const note = (t) => { $("upInfo").textContent = t; card(t, "Đang cập nhật", t); }, msg = wantMsg(); working = true; let done = false;
+  for (const b of ["upGo", "upCheck"]) $(b).disabled = true;
+  try {
+    if (!staged) { note(`Đang tải bản ${next.version}…`); const r = await raw("marketing-hub.zip"); if (!r.ok) throw new Error(`GitHub trả mã ${r.status}`); staged = await inspect(new File([await r.blob()], "marketing-hub.zip", { type: "application/zip" }), next); }
+    note(`Đang cài bản ${staged.version}…`);
+    await javis("/plugins/install", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staging_id: staged.staging_id, consent_sha256: staged.sha256, replace: true }) });
+    done = true; clearInterval(timer); note(`Đã cài bản ${staged.version}, đang bật lại…`);
+    const f = new FormData(); f.append("slug", "marketing-hub"); f.append("enabled", "1"); await javis("/plugins/toggle", { body: f });
+    let now = ""; for (let i = 0; i < 20 && now !== staged.version; i++) { if (i) await new Promise((r) => setTimeout(r, 1000)); now = await fetch("/ext/marketing-hub/data").then((r) => r.ok ? r.json() : {}).then((d) => d.version, () => ""); }
+    if (now !== staged.version) throw new Error("bản mới chưa chạy");
+    plan({ auto: 1, told: 0, msg }); location.reload();
+  } catch (e) {
+    const t = done ? `Đã cài bản ${staged.version} nhưng chưa bật lại được: ${e.message}. Bấm nút Mở trang Công cụ, bật Marketing Hub rồi tải lại trang.` : `Chưa cài được: ${e.message}. Vẫn đang dùng bản cũ.`;
+    $("upInfo").textContent = t; for (const b of ["upGo", "upCheck"]) $(b).disabled = false;
+    if (done) { $("upGo").hidden = $("upCheck").hidden = $("upPick").hidden = true; $("upOn").hidden = false; }
+    card(t, "Cập nhật chưa xong", t, done && el("div", { className: "bar" }, el("a", { className: "btn main", href: "/#p=plugins", target: "_top", textContent: "Mở trang Công cụ" })));
+    staged = null; $("upGo").hidden = true; if (!done) setTimeout(() => { working = false; }, 15000);
+  }
+}
+async function updateAll() {
   fresh(); $("upInfo").textContent = "Đang kiểm tra…";
   try {
-    const r = await raw("version.json"); if (!r.ok) throw new Error(r.status === 404 ? "không thấy bản nào trong kho. Kho phải để công khai" : `GitHub trả mã ${r.status}`);
-    const v = await r.json(); if (!/^\d+\.\d+\.\d+$/.test(v.version) || !/^[0-9a-f]{64}$/.test(v.sha256)) throw new Error("tệp version.json trong kho không hợp lệ");
-    if (!newer(v.version, DATA.version)) { $("upInfo").textContent = `Đang dùng bản mới nhất (${DATA.version}).`; return; }
-    next = v; offer(`Có bản ${v.version}, đang dùng ${DATA.version}.`, `Cài bản ${v.version}`);
-    $("upNotes").replaceChildren(el("ul", {}, ...(v.changes || []).map((c) => el("li", { textContent: c }))));
+    const v = await latest();
+    if (newer(v.version, DATA.version)) { next = v; await install(); return; }
+    $("upInfo").textContent = `Đang dùng bản mới nhất (${DATA.version}).`; if (EXT && newer(DATA.extension, EXT.version)) extUpdate();
   } catch (e) { $("upInfo").textContent = `Chưa kiểm tra được: ${e.message}.`; }
-};
-$("upGo").onclick = async () => {
-  $("upGo").disabled = true; $("upInfo").textContent = "Đang cài…";
-  try {
-    if (!staged) { const r = await raw("marketing-hub.zip"); if (!r.ok) throw new Error(`GitHub trả mã ${r.status}`); staged = await inspect(new File([await r.blob()], "marketing-hub.zip", { type: "application/zip" }), next); }
-    await javis("/plugins/install", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staging_id: staged.staging_id, consent_sha256: staged.sha256, replace: true }) });
-    clearInterval(timer); $("upGo").hidden = $("upCheck").hidden = $("upPick").hidden = true; $("upOn").hidden = false;
-    $("upInfo").textContent = `Đã cài bản ${staged.version}. Còn một bước: Javis luôn tắt plugin sau khi đổi mã, bấm nút dưới rồi bật lại Marketing Hub.`;
-  } catch (e) { $("upInfo").textContent = `Chưa cài được: ${e.message}.`; }
-  $("upGo").disabled = false;
-};
+}
+$("upCheck").onclick = updateAll; $("upGo").onclick = install;
+// Mỗi 12 giờ hỏi kho GitHub của chủ một lần xem có bản mới. Chỉ báo, không tự cài.
+async function peek() {
+  const repo = DATA?.settings.repo; if (!repo) return;
+  let s = kept(SEEN); if (!s || s.repo !== repo || Date.now() - s.at > 432e5) { s = { repo, skip: s?.skip, at: Date.now(), v: await latest().catch(() => null) }; keep(SEEN, s); }
+  if (s.v && s.v.version !== s.skip) { avail = s.v; drawUp(); }
+}
 // ---- Bắt đầu, việc chờ, nick, làm lần lượt
 const KIND = { post: "Đăng bài", reply: "Trả lời bình luận", comment: "Bình luận vào bài", react: "Thả cảm xúc", friend: "Kết bạn", message: "Trả lời tin nhắn" }, CAP = { daily_posts: "bài và bình luận", daily_replies: "câu trả lời", daily_friends: "kết bạn", daily_reacts: "cảm xúc", daily_messages: "tin nhắn" }, LIMIT = { post: "daily_posts", comment: "daily_posts", reply: "daily_replies", friend: "daily_friends", react: "daily_reacts", message: "daily_messages" };
 const BRAINS = [], AGENTS = [], sigs = {};
@@ -573,6 +643,6 @@ $("autoBtn").onclick = async () => {
   await act("auto_reply", { on: true, hours, ids });
 };
 tell("hello"); setInterval(() => document.hidden || tell("hello"), 5000);
-load().then(() => { if (!want && !DATA?.devices.length) show("Tổng quan"); }); const timer = setInterval(() => document.hidden || load(), 10000);
+load().then(() => { if (!want && !DATA?.devices.length) show("Tổng quan"); peek(); setTimeout(() => DATA && drawUp(), 6500); }); const timer = setInterval(() => document.hidden || load(), 10000);
 </script>
 </html>

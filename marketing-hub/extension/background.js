@@ -279,7 +279,7 @@ async function onBridge(m, sender) {
   if (m.do === "run") runJobs();
   if (m.do === "auto") await chrome.storage.local.set({ auto: true });
   if (m.do === "assist") startAssist((Array.isArray(m.kinds) ? m.kinds : []).filter((k) => k in REST));
-  if (m.do === "update") chrome.tabs.create({ url: chrome.runtime.getURL("update.html") });
+  if (m.do === "update") chrome.tabs.create({ url: chrome.runtime.getURL("update.html#auto"), openerTabId: sender.tab.id, index: sender.tab.index + 1 });
   const { state } = await chrome.storage.session.get("state"), { name } = await get("name");
   return { ok: true, version: chrome.runtime.getManifest().version, name: name || "", auto: m.do === "auto" || !!auto, state: state?.text || "", busy: !!state?.busy && Date.now() - state.at < 60000 };
 }

@@ -1,10 +1,10 @@
 {
- "version": "1.11.0",
- "sha256": "f6138de6e273cd42ca244a8e9f030ac3dd6e919d68c12e0bf3c5f656778aab8c",
- "extension": "1.11.0",
- "extension_sha": "f4494fa664dd4c83879c9defe86e376e35f5ed708c2ad13aa1f8efbe0348c87b",
+ "version": "1.12.0",
+ "sha256": "58cba92418ae3a8cb5dd24d0aa4a7cac4b66eedc4225cb6d7f8f8b808e6dc061",
+ "extension": "1.12.0",
+ "extension_sha": "46a94bf7abbd61c39a74f371b3c14350ae4b0dae07230e044f841d3aa311a2b0",
  "changes": [
-  "Tin nhắn của nick cá nhân: Chrome đọc tin mới và tin nhắn đang chờ, AI soạn theo đoạn chat trước, bạn duyệt rồi tự bấm gửi. Mặc định tắt, bật riêng từng nick",
-  "Bình luận viết sẵn dưới bài: tối đa 5 câu, gửi đúng thứ tự 1, 2, 3 sau khi bài lên"
+  "Một nút Cập nhật tất cả: cài plugin, bật lại, tải lại trang, cập nhật extension, bật đọc tin nhắn nếu có tích",
+  "Tự báo khi kho GitHub có bản mới"
  ]
 }

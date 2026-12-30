@@ -136,6 +136,7 @@ async def tin_nhan(tam: Path):
     bat = {"on": True, "scope": "all", "every": "0.25", "from": 0, "to": 24, "most": 2}
     ok("extension cũ thì chưa bật được tin nhắn", "cập nhật" in (await bam("msg_set", name="Nick cũ", **bat)).get("error", ""))
     ok("mặc định tắt", not (await goi_trang(ctx, "data"))["msg"]["Nick A"]["on"] and not (await goi_trang(ctx, "api/state", {"v": moi}, a))["waiting"])
+    ok("chưa từng đặt thì trang mới hỏi bật tin nhắn", not (await goi_trang(ctx, "data"))["msg"]["Nick A"]["set"])
     ok("bật cho một nick", (await bam("msg_set", name="Nick A", **bat)).get("ok"))
     ok("chỉ đúng Chrome đó nhận việc", not (await goi_trang(ctx, "api/next", {"v": "1.10.4"}, cu))["job"])
 

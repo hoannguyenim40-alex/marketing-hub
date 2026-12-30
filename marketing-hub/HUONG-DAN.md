@@ -207,13 +207,24 @@ Tài khoản phụ chỉ giữ cho nick chính không phải đi cào. Nó khôn
 
 ## Cập nhật
 
-1. Tab **Chỉnh sửa**, bấm **Chọn tệp bản mới (.zip)**. Trang cho biết tệp là bản nào, mới hơn hay cũ hơn bản đang dùng. Bấm **Cài bản ...**. Cần đã đặt mật khẩu và đăng nhập Javis.
-2. Bấm **Mở trang Công cụ để bật lại**, bật Marketing Hub rồi tải lại trang. Javis luôn tắt plugin sau khi đổi mã, đây là bước bảo vệ của Javis.
+**Một nút:** có bản mới thì đầu trang Marketing Hub hiện thẻ **Có bản mới**, bấm **Cập nhật tất cả** (hoặc nút cùng tên ở tab **Chỉnh sửa**). Nó tự tải từ kho GitHub, đối chiếu mã, cài, bật lại plugin, tải lại trang, rồi mở trang cập nhật extension và ghi bản mới.
+
+- Chỉ một chỗ có thể cần thêm cú bấm: Chrome hỏi quyền ghi vào thư mục extension. Lần đầu chọn đúng thư mục `marketing-hub-extension` đã nạp. Nếu Chrome có mục cho phép ở mọi lần truy cập thì chọn mục đó để các lần sau khỏi hỏi. Đây là quyền của Chrome, trang web không bấm thay được.
+- Giữ **Chế độ dành cho nhà phát triển** ở `chrome://extensions` luôn bật. Tắt nó thì Chrome tắt luôn extension sau khi cập nhật.
+- Nick chưa từng đặt đọc tin nhắn thì cạnh nút có ô tích để bật luôn. Bỏ tích nếu không muốn.
+- Có nhiều máy hay nhiều Chrome: plugin chỉ cài một lần, mỗi Chrome mở trang này một lần để cập nhật extension của nó.
+- Javis tắt plugin mỗi khi đổi mã để chính chủ bật lại. Nút này bật lại thay bạn, và chỉ khi bạn bấm. Muốn xem trước mã thì dùng cách tay bên dưới.
+- Mỗi 12 giờ, trang hỏi kho GitHub một lần xem có bản mới. Chỉ báo, không tự cài.
+
+**Cách tay, khi không dùng kho GitHub hoặc muốn lùi bản:**
+
+1. Tab **Chỉnh sửa**, bấm **Chọn tệp bản mới (.zip)**. Trang cho biết tệp là bản nào, mới hơn hay cũ hơn bản đang dùng. Bấm nút cài, plugin tự bật lại. Cần đã đặt mật khẩu và đăng nhập Javis.
+2. Nếu trang báo chưa bật lại được: bấm **Mở trang Công cụ**, bật Marketing Hub rồi tải lại trang.
 3. Chỉ khi thanh bên báo extension cũ thì mới bấm cập nhật extension. Lần đầu Chrome hỏi thư mục: chọn đúng thư mục `marketing-hub-extension` đã nạp. Có nhiều máy thì cập nhật ở từng máy; chưa cập nhật vẫn chạy được.
 
 Dữ liệu, lời dặn, ghi chú và mã ghép được giữ nguyên. Muốn lùi về bản trước thì chọn tệp .zip của bản đó.
 
-Có kho GitHub công khai thì điền `ten-tai-khoan/ten-kho` ở tab **Cài đặt**, tab Chỉnh sửa sẽ có thêm nút **Tìm bản mới trên GitHub**. Chỉ dùng kho của chính bạn: ai sửa được kho đó thì đưa được mã vào Javis của bạn.
+Có kho GitHub công khai thì điền `ten-tai-khoan/ten-kho` ở tab **Cài đặt**, tab Chỉnh sửa sẽ có thêm nút **Cập nhật tất cả**. Chỉ dùng kho của chính bạn: ai sửa được kho đó thì đưa được mã vào Javis của bạn.
 
 Từ bản 1.9 trở về trước thì lần này cài tệp .zip ở trang Công cụ (bật **Thay bản đang có**).
 

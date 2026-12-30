@@ -1628,7 +1628,7 @@ def register(ctx):
             "chats": [{**{k: m[k] for k in ("id", "chrome", "who", "request", "status", "reply", "why")}, "path": "https://www.facebook.com" + m["path"], "at": _when(m["ts"]), "risky": bool(RISKY.search(m["reply"])),
                        "history": json.loads(m["history"])} for m in st.rows("SELECT * FROM chats WHERE status IN ('new','suggested','approved') ORDER BY ts DESC LIMIT 60")],
             "chats_off": st.rows("SELECT id,chrome,who,status,'https://www.facebook.com'||path path FROM chats WHERE status IN ('muted','group','locked','unclear') AND trust=0 ORDER BY ts DESC LIMIT 60"),
-            "msg": {d["name"]: {**st.msg(d["name"]), "ready": st.knows_chat(d["ext"]), **msg_look(d["name"])} for d in st.rows("SELECT name,ext FROM devices")},
+            "msg": {d["name"]: {**st.msg(d["name"]), "set": d["name"] in (st.get("msg") or {}), "ready": st.knows_chat(d["ext"]), **msg_look(d["name"])} for d in st.rows("SELECT name,ext FROM devices")},
             "watched": [{**w, **last_look(w)} for w in st.rows("SELECT * FROM watched ORDER BY ts DESC LIMIT 30")], "report": st.get("report"),
             "login": st.get("login") or {}, "version": VERSION, "extension": EXT_VERSION, "brain": Path(page_brain()).name, "brain_path": page_brain(),
             "lists": st.get("group_lists") or {}, "group_stats": group_stats(), "profiles": st.get("profiles") or {},
