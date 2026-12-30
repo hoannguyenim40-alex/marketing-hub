@@ -31,7 +31,7 @@ function group(t) {
 async function render() {
   const { token, base, auto } = await chrome.storage.local.get(["token", "base", "auto"]);
   $("pair").hidden = !!token; $("main").hidden = !token; $("here").hidden = $("howto").hidden = true;
-  if (!token) findHere();
+  findHere(token && base);
   if (base) $("base").value = base;
   if (!token) return;
   $("auto").checked = !!auto;
@@ -56,13 +56,17 @@ async function render() {
 
 // Tab đang mở có phải trang Marketing Hub không (trang này có thể nằm trong khung của Javis).
 let here = null;
-async function findHere() {
+async function findHere(paired) {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const got = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => (location.pathname.startsWith("/ext/marketing-hub") ? location.origin : "") });
     const origin = got.map((g) => g.result).find(Boolean); if (origin) here = { tabId: tab.id, origin };
   } catch { /* trang trống hoặc trang của Chrome */ }
-  $("here").hidden = !here; $("howto").hidden = !!here;
+  if (paired) {                                  // đã ghép mà đang mở Marketing Hub ở địa chỉ khác: link tạm đổi, hoặc trước ghép ngay trên máy chạy Javis
+    $("here").hidden = !here || here.origin === new URL(paired).origin;
+    $("hereWhy").textContent = `Chrome này đang ghép ở ${paired}, còn trang đang mở ở địa chỉ khác. Link Javis đã đổi thì bấm để chuyển sang, nick và hạn mức giữ nguyên.`;
+    $("pairHere").textContent = "Chuyển sang địa chỉ này";
+  } else { $("here").hidden = !here; $("howto").hidden = !!here; }
   if (here) { $("base").value = here.origin; $("hereAt").textContent = here.origin; }
 }
 // Mã ghép và nội dung bài đi qua địa chỉ này: ngoài máy mình và mạng nhà thì phải là https.

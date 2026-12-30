@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Marketing Hub cho Javis",
-  "version": "1.10.3",
+  "version": "1.10.4",
   "description": "Đọc bài trên 7 nền tảng mạng xã hội theo việc Javis giao, và chuẩn bị sẵn bài đăng, câu trả lời để bạn tự bấm nút cuối. Không gửi cookie hay mật khẩu.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "scripting", "alarms", "activeTab"],

@@ -25,8 +25,11 @@ async function folder() {
 async function check(dir) {
   const mine = chrome.runtime.getManifest();
   let m;
-  try { m = JSON.parse(await (await (await dir.getFileHandle("manifest.json")).getFile()).text()); } catch { m = {}; }
+  const read = async (d) => JSON.parse(await (await (await d.getFileHandle("manifest.json")).getFile()).text());
+  // Giải nén trên Windows ra hai lớp thư mục cùng tên: chọn lớp ngoài thì tự vào lớp trong.
+  try { m = await read(dir); } catch { try { dir = await dir.getDirectoryHandle("marketing-hub-extension"); m = await read(dir); } catch { m = {}; } }
   if (m.name !== mine.name || m.version !== mine.version) throw new Error("Đây không phải thư mục extension đang chạy. Bấm lại và chọn đúng thư mục marketing-hub-extension.");
+  return dir;
 }
 
 async function write(dir, files) {
@@ -49,16 +52,18 @@ async function write(dir, files) {
   $("go").hidden = $("help").hidden = false;
   $("go").onclick = async () => {
     $("go").disabled = true;
+    let dir;
     try {
-      const dir = await folder();
-      await check(dir);
+      dir = await folder();
+      dir = await check(dir);
       await store("readwrite", (s) => s.put(dir, "dir"));
       await write(dir, r.d.files);
       $("info").textContent = `Đã cập nhật lên ${r.d.version}. Extension đang tải lại.`;
       setTimeout(() => chrome.runtime.reload(), 1200);
     } catch (e) {
       if (/không phải thư mục/.test(e.message)) await store("readwrite", (s) => s.delete("dir"));
-      $("info").textContent = e.name === "AbortError" ? "Đã huỷ chọn thư mục." : "Chưa cập nhật được: " + e.message;
+      $("info").textContent = e.name === "AbortError" && !dir ? "Đã huỷ chọn thư mục." : /không phải thư mục/.test(e.message) ? e.message
+        : `Chrome không ghi được vào thư mục (${e.message}). Làm tay: bấm Tải extension ở Marketing Hub, giải nén, chép đè lên thư mục đang dùng, rồi bấm nút tải lại của Marketing Hub ở chrome://extensions.`;
       $("go").disabled = false;
     }
   };

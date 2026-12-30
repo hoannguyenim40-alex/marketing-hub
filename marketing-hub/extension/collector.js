@@ -30,7 +30,7 @@ globalThis.marketingHubWho = function () {
 // Trả {items, blocked, error, diag}; diag.lost là số bài thấy trên trang nhưng không lấy được link. Mỗi nền tảng một bộ đọc trong READERS; trang đổi giao diện thì sửa ở đó.
 globalThis.marketingHubCollect = async function (opts) {
   const max = Math.min(opts.max || 40, 100);
-  const deadline = Date.now() + (opts.seconds || 240) * 1000;
+  let deadline = Date.now() + (opts.seconds || 240) * 1000, covered = 0;
   const host = location.hostname.replace(/^www\.|^m\./, "");
   const platform = /facebook/.test(host) ? "facebook" : /instagram/.test(host) ? "instagram"
     : /threads/.test(host) ? "threads" : /tiktok/.test(host) ? "tiktok" : /linkedin/.test(host) ? "linkedin"
@@ -369,6 +369,8 @@ globalThis.marketingHubCollect = async function (opts) {
   let still = 0, stale = 0, rounds = 0, error = "", last = "";
   // Dừng khi trang hết cuộn được (5 nhịp), hoặc vẫn cuộn nhưng 15 nhịp liền không có bài mới.
   while (Date.now() < deadline && still < 5 && stale < 15) {
+    // Cửa sổ bị che kín (hay gặp trên Windows, nơi cửa sổ thường phóng to) hoặc thu nhỏ thì Chrome ngừng tải thêm bài: báo rồi chờ, tối đa 2 phút cho cả lượt.
+    while (document.hidden && covered < 60) { covered++; deadline += 2000; try { chrome.runtime.sendMessage({ type: "progress", covered: true }); } catch { /* bỏ qua */ } await sleep(opts.pause || 2000); }
     const before = found.size;
     if (platform === "facebook") await prepareFacebook();
     if (opts.thread && platform === "facebook" && asked < 5) {
@@ -446,5 +448,5 @@ globalThis.marketingHubCollect = async function (opts) {
   // Đọc hỏng, đọc sót nhiều, hoặc phải nhờ bộ dự phòng: gửi kèm bộ khung trang đã che chữ về Javis của chính chủ.
   const broken = !blocked() && (!items.length || spare || lost.size > Math.max(2, items.length / 4));
   let me = null; try { me = globalThis.marketingHubWho(); } catch { /* không rõ nick */ }
-  return { items, me, page_kind: single ? "detail" : "list", blocked: !items.length && blocked(), error: items.length ? "" : error, diag: { lost: lost.size, backup: spare && items.length > 0, ...(broken ? { sample: sample() } : {}) } };
+  return { items, me, page_kind: single ? "detail" : "list", blocked: !items.length && blocked(), error: items.length ? "" : error, covered: covered >= 60, diag: { lost: lost.size, backup: spare && items.length > 0, ...(broken ? { sample: sample() } : {}) } };
 };

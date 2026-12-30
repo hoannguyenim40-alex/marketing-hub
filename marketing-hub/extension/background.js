@@ -9,7 +9,7 @@ async function api(path, body = {}) {
     method: "POST", credentials: "omit", cache: "no-store",
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ ...body, v: chrome.runtime.getManifest().version }),
-  });
+  }).catch(() => { throw new Error(`Không gọi được Javis ở ${base}. Javis đang tắt, hoặc link đã đổi: mở Marketing Hub bằng link mới rồi bấm lại biểu tượng này để ghép`); });
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) await chrome.storage.local.remove("token");
   if (!r.ok) throw new Error(d.error || `Javis trả mã ${r.status}`);
@@ -92,7 +92,7 @@ async function deepen(tabId, job, items) {
     try {
       await open(tabId, it.url);
       const out = await collect(tabId, { max: 1, comments: 0, seconds: 25 }), more = out.items[0];
-      if (out.blocked) break;
+      if (out.blocked || out.covered) break;
       if (!more) continue;
       for (const k of ["likes", "comments", "shares", "views"]) it[k] = more[k] ?? it[k];
       if ((more.text || "").length > (it.text || "").length || job.saved) it.text = more.text || it.text;
@@ -291,6 +291,11 @@ chrome.runtime.onStartup.addListener(arm);
 chrome.alarms.onAlarm.addListener(tick);
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (m.type === "progress" && m.covered) {      // chỉ nháy nút trên thanh tác vụ, không giành chỗ đang gõ
+    setState("Cửa sổ đọc bài đang bị che kín nên Chrome ngừng tải. Để lộ một góc cửa sổ đó, đừng thu nhỏ", true);
+    if (sender.tab) chrome.windows.update(sender.tab.windowId, { drawAttention: true }).catch(() => {});
+    return;
+  }
   if (m.type === "progress") { setState(`Đang đọc: ${m.found}/${m.max} bài`, true); return; }
   if (m.type === "assist" && sender.tab) { onAssist(m, sender.tab.id).then(reply, (e) => reply({ ok: false, error: e.message })); return true; }
   if (m.type === "bridge" && sender.tab) { onBridge(m, sender).then(reply, () => reply({ ok: false })); return true; }

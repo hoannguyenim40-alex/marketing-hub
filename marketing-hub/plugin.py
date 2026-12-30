@@ -10,6 +10,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
 import secrets
 import shutil
@@ -27,6 +28,7 @@ for _m in ("store", "sources", "content", "drive"):
 from . import content as content_mod, drive as drive_mod, sources, store as store_mod  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+OS = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")      # máy chạy Javis, có thể khác máy đang mở trang
 ROOT_DIR = "Marketing Hub"                 # thư mục trong Brain
 MAX_BODY = 3_000_000
 MAX_ITEMS = 100
@@ -215,6 +217,16 @@ def _brain_file(brain: str, name: str):
     return f if f.is_relative_to(root) and f.suffix.lower() in IMAGE_TYPES and f.is_file() else None
 
 
+def _folder(text) -> str:
+    """Đường dẫn người dùng dán vào. "Sao chép dưới dạng đường dẫn" của Windows kèm dấu nháy ở hai đầu."""
+    return str(text or "").strip().strip("\"'").strip()
+
+
+def _room(*roots) -> int:
+    """Độ dài cho phần chữ trong tên thư mục. Windows thường chỉ nhận đường dẫn dưới 260 ký tự."""
+    return 50 if os.name != "nt" else min(50, max(12, (250 - max(len(str(r)) for r in roots) - 70) // 2))
+
+
 def _utc(ts):
     return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds") if ts else None
 
@@ -283,13 +295,15 @@ async def _images(urls, folder: Path):
 
 async def _export(st, items, brain: Path, title: str, folder: str = "Bài viral") -> str:
     """Ghi mỗi bài một thư mục (bai.md + ảnh) vào Brain. Trả đường dẫn tương đối của lượt."""
-    rel = f"{ROOT_DIR}/{folder}/{datetime.now(_tz()).strftime('%Y-%m-%d %H%M')} {_slug(title)}"
+    mirror = st.settings()["mirror"]
+    room = _room(brain, mirror)
+    rel = f"{ROOT_DIR}/{folder}/{datetime.now(_tz()).strftime('%Y-%m-%d %H%M')} {_slug(title, room)}"
     base = brain / rel
     base.mkdir(parents=True, exist_ok=True)
     lines = [f"# {title}", "", f"Lấy lúc {_when(time.time())}. Điểm = thích + 2 x bình luận + 3 x chia sẻ + lượt xem / 100.",
              "", "| # | Điểm | Nền tảng | Tác giả | Bài |", "|---|---|---|---|---|"]
     for n, it in enumerate(items, 1):
-        name = f"{n:02d} - {_slug(it['text'] or it['author'])}"
+        name = f"{n:02d} - {_slug(it['text'] or it['author'], room)}"
         d = base / name
         d.mkdir(exist_ok=True)
         urls = json.loads(it["images"] or "[]")
@@ -311,7 +325,6 @@ async def _export(st, items, brain: Path, title: str, folder: str = "Bài viral"
         author = _quote(it["author"] or "")[2:].replace("|", "/")
         lines.append(f"| {n} | {round(it['score'] or 0)} | {it['platform']} | {author} | [{_slug(it['text'], 60)}]({it['url']}) |")
     (base / "Tổng hợp.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    mirror = st.settings()["mirror"]
     if mirror:
         # Thư mục Google Drive (hay ổ đồng bộ khác) trên máy chạy Javis: chép thêm một bản để cả đội cùng xem.
         dest = Path(mirror) / rel
@@ -1413,7 +1426,7 @@ def register(ctx):
             "devices": [{"id": d["id"], "name": d["name"], "online": now - d["seen"] < 300, "seen": _when(d["seen"]), "ext": d["ext"], "nick": st.nick(d["name"]),
                          "share": round(st.share(d["name"]) * 100), "today": {k: [n, st.cap(k, d["name"])] for k, n in left_today(d["name"], d["id"]).items()}}
                         for d in st.rows("SELECT * FROM devices ORDER BY id DESC")],
-            "tasks": post_rows(st.rows("SELECT id,status,kind,group_url,message,who,due,chrome,quote,link,photos,brain FROM group_tasks WHERE status='waiting' ORDER BY id LIMIT 200")),
+            "os": OS, "tasks": post_rows(st.rows("SELECT id,status,kind,group_url,message,who,due,chrome,quote,link,photos,brain FROM group_tasks WHERE status='waiting' ORDER BY id LIMIT 200")),
             "rules": rules_view(), "notes": st.get("notes") or [], "changes": CHANGES,
             "done_posts": [{**t, "done": _when(t["done"])} for t in st.rows("SELECT id,status,group_url,message,post_url,likes,comments,shares,done,ref FROM group_tasks "
                            "WHERE kind='post' AND status IN ('done','rejected') ORDER BY done DESC LIMIT 40")],
@@ -1754,14 +1767,13 @@ def register(ctx):
             if repo and not re.fullmatch(r"[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}", repo):
                 return JSONResponse({"error": "kho cập nhật phải có dạng ten-tai-khoan/ten-kho"}, status_code=400)
             a, z = _int(b.get("hour_from"), 0, 0, 23), _int(b.get("hour_to"), 24, 1, 24)
-            mirror = str(b.get("mirror") or "").strip()
-            research = str(b.get("research_dir") or "").strip()
+            mirror, research = _folder(b.get("mirror")), _folder(b.get("research_dir"))
             if research and not (Path(research).is_absolute() and Path(research).is_dir()):
-                return JSONResponse({"error": "không thấy thư mục nghiên cứu này trên máy chạy Javis"}, status_code=400)
+                return JSONResponse({"error": f"không thấy thư mục nghiên cứu này trên máy chạy Javis (máy {OS})"}, status_code=400)
             if a >= z:
                 return JSONResponse({"error": "giờ bắt đầu phải trước giờ kết thúc"}, status_code=400)
             if mirror and not (Path(mirror).is_absolute() and Path(mirror).is_dir()):
-                return JSONResponse({"error": "không thấy thư mục đồng bộ này trên máy chạy Javis"}, status_code=400)
+                return JSONResponse({"error": f"không thấy thư mục đồng bộ này trên máy chạy Javis (máy {OS})"}, status_code=400)
             st.put("settings", {"daily": _int(b.get("daily"), 30, 1, 100), "hour_from": a, "hour_to": z, "mirror": mirror,
                                 "repo": repo, "brain": st.settings()["brain"], "auto_watch": b.get("auto_watch") is not False,
                                 "daily_replies": _int(b.get("daily_replies"), 30, 1, 100), "daily_friends": _int(b.get("daily_friends"), 10, 1, 20), "daily_reacts": _int(b.get("daily_reacts"), 20, 1, 50),
@@ -2086,6 +2098,8 @@ def register(ctx):
             note = (note + ". " if note else "") + f"Bộ đọc {j['platform']} chính không khớp trang nên đã dùng bộ đọc dự phòng"
         if lost > max(2, read // 4):
             note = (note + ". " if note else "") + f"Thấy thêm {lost} bài nhưng không lấy được link, bộ đọc {j['platform']} có thể cần cập nhật"
+        if b.get("covered") is True:
+            note = (note + ". " if note else "") + "Cửa sổ đọc bài bị che kín hoặc thu nhỏ nên có thể đọc thiếu, để lộ một góc cửa sổ rồi chạy lại"
         if undated:
             note = (note + ". " if note else "") + f"{undated} bài không rõ ngày đăng, vẫn giữ"
         brain = j["brain"]                               # đích đã chốt lúc xếp việc, không đoán theo Brain dùng gần nhất

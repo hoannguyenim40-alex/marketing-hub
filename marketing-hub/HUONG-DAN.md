@@ -5,17 +5,27 @@
 1. Javis phải đang đặt mật khẩu đăng nhập thì mới cho cài plugin. Mở **Năng lực**, vào trang **Công cụ**, chọn cài từ tệp .zip, chọn `marketing-hub.zip`, xem lại rồi xác nhận.
 2. Plugin luôn được cài ở trạng thái tắt. Bật nó lên rồi tải lại trang Javis: mục **Marketing Hub** hiện ở thanh bên, cần Javis từ 0.754. Chưa thấy thì bấm vào thẻ Marketing Hub ở trang Công cụ rồi bấm **Mở trang**.
 3. Mở Marketing Hub bằng chính Chrome sẽ dùng để cào và đăng. Phần **Bắt đầu** ở tab Tổng quan có đủ các bước kèm hình:
-   - **Ghép Chrome**: tải extension, giải nén, mở `chrome://extensions`, bật **Chế độ dành cho nhà phát triển**, bấm **Tải tiện ích đã giải nén**. Quay lại trang Marketing Hub, bấm biểu tượng extension, bấm **Ghép với Javis đang mở**. Không cần mã.
+   - **Ghép Chrome**: tải extension, giải nén (Mac: bấm đúp; Windows: chuột phải, **Giải nén tất cả**, rồi dùng lớp thư mục bên trong), mở `chrome://extensions`, bật **Chế độ dành cho nhà phát triển**, bấm **Tải tiện ích đã giải nén**. Quay lại trang Marketing Hub, bấm biểu tượng extension, bấm **Ghép với Javis đang mở**. Không cần mã.
    - **Chọn Brain** để lưu bài, ảnh và insight.
    - **Xem nick** để biết Chrome đang đăng nhập nick nào.
    - **Nối Trang** ở trang **Ứng dụng** của Javis, thẻ **Facebook Messenger**, nếu có Fanpage.
 4. Javis chạy bằng Claude Code thì trang **Ứng dụng** phải có ít nhất một ứng dụng đang nối. Không có thì AI chạy nền không gọi được plugin; phần Bắt đầu sẽ báo.
 
-Giữ lại thư mục extension vừa giải nén: xoá thư mục thì extension mất. Chrome ở máy khác thì ghép bằng mã, nút **Tạo mã ghép cho máy khác** ở cuối tab Tổng quan. Cần Chrome 116 trở lên. Javis nằm ngoài mạng nhà thì phải dùng địa chỉ https.
+Giữ lại thư mục extension vừa giải nén: xoá thư mục thì extension mất. Máy khác cũng ghép y như vậy: mở Marketing Hub bằng Chrome ở máy đó. Không mở được trang ở đó thì dùng nút **Tạo mã ghép cho máy khác** ở cuối tab Tổng quan. Cần Chrome 116 trở lên. Javis nằm ngoài mạng nhà thì phải dùng địa chỉ https.
 
 Ghép xong, bấm việc gì trên trang là Chrome đó chạy luôn. Mở trang bằng Chrome khác thì việc vẫn do Chrome đã ghép làm, trong vòng một phút.
 
 Đang dùng bản trước 1.9: cài đè, bật lại plugin, rồi cập nhật extension như mục Cập nhật bên dưới. Chưa cập nhật extension thì nó chỉ nhận việc đăng bài và bình luận như cũ.
+
+## Javis ở một máy, ngồi làm ở máy khác
+
+Dùng được trên cả Mac và Windows. Ví dụ Javis chạy trên Mac, mở qua link từ máy Windows:
+
+- **Trên máy đang chạy Javis**: Brain, ảnh, video đã lưu, thư mục Google Drive ở tab Cài đặt. Đường dẫn điền vào đó là đường dẫn của máy ấy.
+- **Trên máy đang ngồi**: Chrome và nick mạng xã hội. Muốn bấm ở trang là máy này chạy thì cài extension và ghép Chrome của máy này. Chưa ghép thì việc do Chrome đã ghép ở máy kia làm, máy đó phải đang bật.
+- **Link tạm** (dạng `trycloudflare.com`) đổi mỗi lần đường hầm khởi động lại. Mở Marketing Hub bằng link mới, bấm biểu tượng extension, bấm **Chuyển sang địa chỉ này**: nick và hạn mức giữ nguyên. Link có tên miền riêng thì không phải làm lại.
+- **Một nick mở ở cả hai máy**: hạn mức tính theo từng Chrome nên cộng lại là gấp đôi. Ở tab Tổng quan, đặt một Chrome **Chỉ đăng và trả lời**, Chrome kia **Chỉ đọc bài**.
+- **Lúc cào**: đừng thu nhỏ hay che kín cửa sổ đọc bài, chỉ cần lộ một góc. Bị che thì Chrome ngừng tải trang; extension nháy nút trên thanh tác vụ, chờ tối đa 2 phút, và ghi rõ nếu đọc thiếu.
 
 ## Hướng nội dung cho video giấu mặt
 
@@ -170,7 +180,7 @@ Tài khoản phụ chỉ giữ cho nick chính không phải đi cào. Nó khôn
 
 1. Tab **Chỉnh sửa**, bấm **Chọn tệp bản mới (.zip)**. Trang cho biết tệp là bản nào, mới hơn hay cũ hơn bản đang dùng. Bấm **Cài bản ...**. Cần đã đặt mật khẩu và đăng nhập Javis.
 2. Bấm **Mở trang Công cụ để bật lại**, bật Marketing Hub rồi tải lại trang. Javis luôn tắt plugin sau khi đổi mã, đây là bước bảo vệ của Javis.
-3. Chỉ khi thanh bên báo extension cũ thì mới bấm cập nhật extension. Lần đầu Chrome hỏi thư mục: chọn đúng thư mục `marketing-hub-extension` đã nạp.
+3. Chỉ khi thanh bên báo extension cũ thì mới bấm cập nhật extension. Lần đầu Chrome hỏi thư mục: chọn đúng thư mục `marketing-hub-extension` đã nạp. Có nhiều máy thì cập nhật ở từng máy; chưa cập nhật vẫn chạy được.
 
 Dữ liệu, lời dặn, ghi chú và mã ghép được giữ nguyên. Muốn lùi về bản trước thì chọn tệp .zip của bản đó.
 

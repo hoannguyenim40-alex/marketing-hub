@@ -1,5 +1,15 @@
 # Lịch sử phiên bản
 
+## 1.10.4
+
+- Dùng tốt trên cả Windows và macOS, kể cả khi Javis ở một máy và bạn mở qua link từ máy khác
+- Thanh bên trên Windows không còn thanh cuộn xám to, thu gọn khi màn hình thấp
+- Trình duyệt chưa ghép có nút Ghép Chrome này; bước cài nói đúng cách giải nén trên Windows
+- Link Javis đổi: extension có nút Chuyển sang địa chỉ này, giữ nguyên nick và hạn mức
+- Cửa sổ đọc bài bị che kín thì báo và chờ, không lặng lẽ đọc thiếu
+- Báo khi cùng một nick mở ở hai Chrome, vì hạn mức sẽ thành gấp đôi
+- Cập nhật extension nhận cả thư mục lớp ngoài do Windows tạo ra
+
 ## 1.10.3
 
 - Màu cầu vồng nhạt hơn, dùng chung cho trang Marketing Hub và extension

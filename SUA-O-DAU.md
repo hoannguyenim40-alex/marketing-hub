@@ -20,10 +20,19 @@ Dành cho người hoặc AI sửa mã. Người dùng thì xem mục Chỉnh s�
 ## Đóng gói
 
 ```
-python build.py 1.10.1 "Sửa: câu nói rõ đã đổi gì"
+python build.py 1.10.5 "Sửa: câu nói rõ đã đổi gì"
 ```
 
 Lệnh này kiểm cú pháp, kiểm trang không gọi tới ô đã xoá, tăng phiên bản, ghi `CHANGELOG.md` và tạo `dist/marketing-hub.zip`. Có lỗi thì dừng, không tạo gói. Extension chỉ tăng số khi thư mục `extension` thật sự đổi, để lần sửa trang khỏi bắt cập nhật Chrome.
+
+## Phải chạy được trên cả macOS và Windows
+
+Yêu cầu của chủ, áp dụng cho mọi phần. Máy chạy Javis và máy đang mở trang có thể khác hệ điều hành.
+
+- Python: mở tệp chữ luôn ghi `encoding="utf-8"`; ghép đường dẫn bằng `Path`; tên tệp đi qua `_slug` (Windows cấm `\ / : * ? " < > |` và dấu chấm hay khoảng trắng ở cuối); đường dẫn dưới 260 ký tự.
+- Đường dẫn lưu trong kho dùng `/`. Hỏi máy chạy Javis bằng `OS` trong `plugin.py`, hỏi máy đang ngồi bằng `WIN` trong `page.html`.
+- Lời hướng dẫn nói cả hai cách khi hai hệ khác nhau. Thanh cuộn trên Windows luôn chiếm chỗ: xem thử với thanh cuộn thật.
+- Trước khi phát hành chạy `python kiem_thu.py`. GitHub tự chạy lại nó trên máy Windows và máy Mac mỗi lần đẩy mã.
 
 ## Giữ nguyên khi sửa
 
