@@ -1,0 +1,10 @@
+{
+ "version": "1.10.3",
+ "sha256": "16edd7a624bdd6c248069dd7eb0b2d30104c0138e7ddf3ea5236c675d9a97d49",
+ "extension": "1.10.3",
+ "extension_sha": "21f9b63bccad0b98df96d2d6844b71aebfb60995880036fb64d2badeeacee14f",
+ "changes": [
+  "Màu cầu vồng nhạt hơn, dùng chung cho trang Marketing Hub và extension",
+  "Extension: cửa sổ nhỏ, biểu tượng, thẻ hướng dẫn trên Facebook và trang cập nhật đổi từ xanh sang cầu vồng nhạt"
+ ]
+}

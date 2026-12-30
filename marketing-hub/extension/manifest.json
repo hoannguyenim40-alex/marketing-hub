@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Marketing Hub cho Javis",
+  "version": "1.10.3",
+  "description": "Đọc bài trên 7 nền tảng mạng xã hội theo việc Javis giao, và chuẩn bị sẵn bài đăng, câu trả lời để bạn tự bấm nút cuối. Không gửi cookie hay mật khẩu.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "scripting", "alarms", "activeTab"],
+  "host_permissions": [
+    "https://*.facebook.com/*", "https://*.instagram.com/*", "https://*.threads.com/*", "https://*.threads.net/*",
+    "https://*.tiktok.com/*", "https://x.com/*", "https://twitter.com/*", "https://*.linkedin.com/*",
+    "https://*.youtube.com/*"
+  ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Marketing Hub" }
+}

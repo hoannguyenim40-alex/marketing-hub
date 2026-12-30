@@ -1,0 +1,32 @@
+# Sửa ở đâu
+
+Dành cho người hoặc AI sửa mã. Người dùng thì xem mục Chỉnh sửa trong `marketing-hub/HUONG-DAN.md`: phần lớn việc sửa làm được ngay trên trang, không cần đụng mã.
+
+| Muốn đổi | Vào đâu |
+|---|---|
+| Chữ, nút, bố cục, màu của trang | `marketing-hub/page.html`. Mỗi tab là một khối `data-tab="Tên tab"`; màu ở `:root` đầu tệp |
+| Thứ tự, tên các mục ở thanh bên | `page.html`, dòng `const MENU` (tên phải khớp `data-tab`) |
+| Câu lệnh giao cho AI: trả lời, lọc khách, viết lại, đăng | `plugin.py`, bảng `ASK` |
+| Các mục dặn AI ở tab Chỉnh sửa | `plugin.py`, bảng `RULES` |
+| Câu lệnh chọn video, rút hướng, viết kịch bản, kiểm | `plugin.py`, hàm `work` |
+| Luật chặn kịch bản: chữ cấm, độ dài, bắt có nguồn | `content.py`, các hằng số đầu tệp và hàm `check_script` |
+| Một thao tác của nút trên trang | `plugin.py`, hàm `page_action` |
+| Công cụ Javis gọi trong chat | `plugin.py`, các hàm `t_...` và chỗ `register_tool` |
+| Hạn mức mỗi ngày, mức tăng dần của nick mới | `store.py`, `DEFAULTS` và `RAMP` |
+| Cách tính điểm | `store.py`, hàm `score_of` |
+| Nền tảng đổi giao diện, đọc bài bị hỏng | `extension/collector.js`, phần `READERS` |
+| Điền sẵn bài, khoanh nút khi làm lần lượt | `extension/assist.js` |
+
+## Đóng gói
+
+```
+python build.py 1.10.1 "Sửa: câu nói rõ đã đổi gì"
+```
+
+Lệnh này kiểm cú pháp, kiểm trang không gọi tới ô đã xoá, tăng phiên bản, ghi `CHANGELOG.md` và tạo `dist/marketing-hub.zip`. Có lỗi thì dừng, không tạo gói. Extension chỉ tăng số khi thư mục `extension` thật sự đổi, để lần sửa trang khỏi bắt cập nhật Chrome.
+
+## Giữ nguyên khi sửa
+
+- Extension không bao giờ tự bấm nút cuối: Đăng, gửi, Thích, Thêm bạn bè.
+- Việc AI đọc chữ của người lạ chạy ở mức `auto`. Mức `full` chỉ dùng cho câu lệnh cố định, không nối thêm chữ nào.
+- Thêm cột dữ liệu thì thêm vào danh sách cột trong `store.py`, không sửa bảng cũ: máy đang dùng tự nâng lên.

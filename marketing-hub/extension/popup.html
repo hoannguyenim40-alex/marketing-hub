@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#fff, #181822); --line: light-dark(#e3dcd4, #36364c); --muted: light-dark(#676170, #aeaec6); --focus: light-dark(#8a5fe0, #b795ff);
+    --rb: linear-gradient(100deg in oklab, #ffd0d9, #ffdfc6, #fff1c0, #d2f3d6, #caeff4, #d5e2ff, #e4d8ff, #ffdbf2) padding-box, linear-gradient(100deg in oklab, #f7a3b3, #f7bb8d, #ecd170, #96d8a2, #86cfdb, #a0bdf5, #bfa6f0, #f0a9d8) border-box; }
+  body { width: 330px; margin: 0; padding: 14px; font: 14px/1.45 system-ui, sans-serif; background: linear-gradient(90deg in oklab, #f7a3b3, #f7bb8d, #ecd170, #96d8a2, #86cfdb, #a0bdf5, #bfa6f0, #f0a9d8) top / 100% 4px no-repeat var(--bg); color: light-dark(#1c1a24, #f3f3fb); accent-color: var(--focus); }
+  h1 { font-size: 16px; margin: 0 0 10px; } h2 { font-size: 13px; margin: 16px 0 6px; }
+  label { display: block; margin: 8px 0 3px; } p { margin: 6px 0; } .muted { color: var(--muted); font-size: 12.5px; }
+  input:not([type=checkbox]) { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 9px; font: inherit; background: transparent; color: inherit; }
+  button { width: 100%; padding: 9px; margin-top: 8px; border: 1px solid var(--line); border-radius: 9px; font: inherit; cursor: pointer; background: transparent; color: inherit; }
+  button.main { background: var(--rb); border-color: transparent; color: #1c1a24; font-weight: 600; } button.main:hover { filter: saturate(1.5); } :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } button:disabled { opacity: .5; cursor: default; }
+  .check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; }
+  .task { border-top: 1px solid var(--line); padding: 8px 0; } .task div { overflow-wrap: anywhere; }
+  summary { cursor: pointer; margin-top: 10px; } .row { display: flex; gap: 8px; } [hidden] { display: none !important; }
+</style>
+<h1>Marketing Hub</h1>
+<div id="here" hidden>
+  <p>Trang này là Marketing Hub của Javis. Bấm một lần là ghép xong, không cần mã.</p>
+  <p class="muted">Địa chỉ: <b id="hereAt"></b>. Chỉ ghép khi đây đúng là Javis của bạn.</p>
+  <button class="main" id="pairHere">Ghép với Javis đang mở</button>
+</div>
+<p id="howto" class="muted" hidden>Cách nhanh nhất: mở trang Marketing Hub trong Javis bằng Chrome này rồi bấm lại vào biểu tượng extension.</p>
+<form id="pair" hidden>
+  <label for="base">Địa chỉ Javis</label><input id="base" placeholder="http://127.0.0.1:7777" required>
+  <label for="code">Mã ghép</label><input id="code" autocomplete="off" required>
+  <button class="main">Ghép với Javis</button>
+  <p class="muted">Lấy mã ở trang Marketing Hub trong Javis, nút Tạo mã ghép.</p>
+</form>
+<div id="main" hidden>
+  <p id="waiting"></p>
+  <button class="main" id="run">Chạy việc chờ</button>
+  <button id="clip">Lưu các bài trên trang này</button>
+  <label class="check"><input type="checkbox" id="auto"><span>Tự chạy khi Javis giao việc<br><span class="muted">Một cửa sổ Chrome sẽ tự mở để đọc bài.</span></span></label>
+  <div id="groups"></div>
+  <details id="each" hidden><summary>Xem từng việc</summary><div id="list"></div></details>
+  <button id="update">Kiểm tra cập nhật</button>
+  <button id="unpair">Bỏ ghép</button>
+</div>
+<p id="msg" role="status" class="muted"></p>
+<script src="popup.js"></script>
+</html>

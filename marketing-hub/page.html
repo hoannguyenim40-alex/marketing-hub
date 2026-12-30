@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Marketing Hub</title>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<script>/* Theo giao diện sáng hoặc tối của Javis, kể cả khi khác với máy */
+  try { const own = localStorage.getItem("javis.theme"), t = parent !== window ? (parent.document.documentElement.dataset.theme === "light" ? "light" : "dark") : own === "dark" ? "dark" : own === "auto" ? "" : "light"; if (t) document.documentElement.dataset.theme = t; } catch { /* không đọc được thì theo máy */ }
+</script>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#fbf9f7, #0e0e16); --card: light-dark(#fff, #181822); --soft: light-dark(#f5f1ec, #242431); --ink: light-dark(#1c1a24, #f3f3fb); --muted: light-dark(#676170, #aeaec6); --line: light-dark(#e7e1da, #36364c); --bad: light-dark(#b42318, #f28b82);
+    --rb: linear-gradient(100deg in oklab, #ffd0d9, #ffdfc6, #fff1c0, #d2f3d6, #caeff4, #d5e2ff, #e4d8ff, #ffdbf2) padding-box, linear-gradient(100deg in oklab, #f7a3b3, #f7bb8d, #ecd170, #96d8a2, #86cfdb, #a0bdf5, #bfa6f0, #f0a9d8) border-box; --onrb: #1c1a24; --rb2: linear-gradient(90deg in oklab, #f0879b, #f0a468, #dcbc45, #74c583, #5bbccb, #7fa3ee, #a98be8); --focus: light-dark(#8a5fe0, #b795ff); }
+  :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Be Vietnam Pro", system-ui, sans-serif; accent-color: var(--focus); }
+  .shell { display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 0 32px; max-width: 1280px; margin: 0 auto; padding: 28px 24px 72px; } main { min-width: 0; } h1 { font-size: 21px; font-weight: 700; margin: 0 0 16px 12px; } h2 { font-size: 18px; font-weight: 600; line-height: 1.35; margin: 0 0 8px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; margin-top: 18px; box-shadow: 0 1px 2px rgb(60 42 24 / .04); }
+  .muted { color: var(--muted); font-size: 14px; } .bad { color: var(--bad); } p { margin: 6px 0; } section > p.muted { max-width: 78ch; margin-bottom: 12px; }
+  button, .btn, input, select, textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 9px; padding: 8px 14px; background: var(--card); } input:not([type=checkbox], [type=radio], [type=file]), select { height: 42px; } textarea { line-height: 1.5; padding: 10px 14px; resize: vertical; } ::placeholder { color: var(--muted); opacity: .85; }
+  button, .btn { cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 42px; font-weight: 500; } button:hover, .btn:hover { background: var(--soft); } button:disabled { opacity: .5; cursor: default; }
+  .main, .main:hover { background: var(--rb); border-color: transparent; color: var(--onrb); font-weight: 600; } .main { padding-inline: 20px; } .main:hover { filter: saturate(1.5); }
+  :is(input:not([type=checkbox], [type=radio]), select, textarea):focus { outline: 0; border: 2px solid transparent; padding: 7px 13px; background: linear-gradient(var(--card), var(--card)) padding-box, var(--rb2) border-box; } textarea:focus { padding: 9px 13px; } :is(button, .btn, a, summary, [type=checkbox], [type=radio]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  textarea, .wide { width: 100%; } .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 12px; } .bar label:not(.btn), .f { display: grid; gap: 5px; font-size: 13.5px; font-weight: 500; } .f > *, .bar label > * { font-weight: 400; font-size: 15px; } .pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+  .form > * + * { margin-top: 14px; } .form { margin-bottom: 16px; } label.muted:has(> [type=checkbox]) { padding-left: 25px; text-indent: -25px; } label.muted > [type=checkbox] { width: 16px; height: 16px; margin: 0 9px 0 0; vertical-align: -3px; } .tag { font-size: 12.5px; font-weight: 500; background: var(--soft); border-radius: 6px; padding: 2px 8px; margin-left: 8px; color: var(--muted); white-space: nowrap; } .tag.bad { color: var(--bad); }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; align-items: start; }
+  aside { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: thin; padding: 0 4px 4px; margin: 0 -4px; } nav { display: grid; gap: 2px; } nav span { color: var(--muted); font-size: 12.5px; font-weight: 500; padding: 10px 12px 3px; } nav button { justify-content: flex-start; gap: 10px; border-color: transparent; background: none; text-align: left; padding: 4px 11px; min-height: 36px; }
+  nav svg { flex: none; width: 19px; height: 19px; fill: none; stroke: light-dark(oklch(.6 .14 var(--h)), oklch(.82 .1 var(--h))); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } nav button[aria-selected=true] { background: var(--rb); color: var(--onrb); font-weight: 600; } nav [aria-selected=true] svg { stroke: var(--onrb); }
+  nav i { margin-left: auto; font: 600 12px/20px "Be Vietnam Pro", system-ui, sans-serif; font-variant-numeric: tabular-nums; min-width: 20px; text-align: center; padding: 0 6px; border-radius: 10px; background: var(--soft); } nav i:empty { display: none; } nav button:hover i { background: var(--line); } nav button[aria-selected=true] i { background: rgb(255 255 255 / .65); }
+  #extNow { margin: 14px 12px 0; } #extNow button { margin-top: 8px; } #nt { margin: 12px 12px 0; font-size: 14px; } #nt form { margin: 8px 0 0; } #nt button { margin-top: 8px; } .edit { margin: 10px 0 4px; grid-column: 1 / -1; } .said { white-space: pre-wrap; } main > div > section:first-child { margin-top: 0; }
+  #msg:not(:empty) { position: sticky; top: 12px; z-index: 5; margin: 0 0 14px; padding: 11px 16px; border-radius: 10px; background: var(--card); border: 1px solid currentColor; box-shadow: 0 6px 20px rgb(0 0 0 / .12); }
+  .step { display: grid; grid-template-columns: 28px 1fr; gap: 0 12px; padding: 14px 0; border-top: 1px solid var(--line); } .step > b { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 600; } .step.xong > b { background: var(--rb); border-color: transparent; color: var(--onrb); }
+  .step ol { margin: 8px 0; padding-left: 20px; } .step li { margin: 10px 0; } .step img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 9px; margin-top: 8px; } .pick { max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; padding: 8px 14px; margin-top: 10px; } .pick label { display: flex; gap: 10px; padding: 5px 0; }
+  [hidden] { display: none !important; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; color: var(--muted); font-size: 14px; } .stats b { display: block; font-size: 30px; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums; color: light-dark(oklch(.56 .14 var(--h)), oklch(.84 .1 var(--h))); }
+  form { margin-bottom: 16px; } .code { font: 600 26px ui-monospace, monospace; letter-spacing: .12em; } .row { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .row > div { min-width: 0; overflow-wrap: anywhere; } .row > div > textarea { margin-top: 8px; } .acts > * { padding: 4px 11px; min-height: 32px; font-size: 13.5px; } input[type=number] { width: 100px; } input[type=datetime-local] { width: 206px; } .bar select { max-width: 250px; }
+  a:not(.btn, .acts a) { color: inherit; text-decoration: none; background: var(--rb2) 0 100% / 100% 2px no-repeat; padding-bottom: 2px; } a:not(.btn, .acts a):hover { background-size: 100% 4px; } .acts a { display: inline-flex; align-items: center; color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: 9px; font-weight: 500; } .acts a:hover { background: var(--soft); }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 10px 18px; margin: 14px 0; } .kv > dt { color: var(--muted); font-size: 14px; } .kv > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .big { font-size: 20px; line-height: 1.4; font-weight: 600; margin: 8px 0 2px; } .steps { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); } .steps b { color: var(--ink); font-weight: 600; background: var(--rb2) 0 100% / 100% 2px no-repeat; padding-bottom: 3px; }
+  .dir { border-top: 1px solid var(--line); padding: 20px 0 6px; margin-top: 18px; } .dir h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; line-height: 1.45; } .script { border-left: 4px solid; border-image: linear-gradient(#f0879b, #f0a468, #dcbc45, #74c583, #5bbccb, #7fa3ee, #a98be8) 1; padding-left: 18px; margin: 18px 0; } .scene { padding: 10px 0; border-top: 1px solid var(--line); }
+  details { margin-top: 10px; } summary { cursor: pointer; font-weight: 500; width: fit-content; } summary::marker { color: light-dark(#d9637f, #ff9db3); } summary:hover { text-decoration: underline; text-underline-offset: 4px; } details li { margin: 6px 0; } blockquote { margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--line); }
+  .plats { border: 0; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .plats legend { font-size: 13.5px; font-weight: 500; padding: 0; margin-bottom: 6px; } .plats .who { min-height: 56px; }
+  .plat { display: grid; grid-template-columns: auto 1fr; gap: 0 9px; align-content: center; align-items: center; min-height: 56px; border: 2px solid transparent; border-radius: 10px; padding: 6px 12px; cursor: pointer; background: linear-gradient(var(--card), var(--card)) padding-box, var(--line) border-box; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(var(--line), var(--line)) border-box; } .plat span { font-weight: 500; } .plat small { grid-column: 2; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .plat input { margin: 0; }
+  .plat:has(:checked) { background: linear-gradient(var(--card), var(--card)) padding-box, var(--rb2) border-box; } .plat:has(:disabled) { opacity: .55; cursor: not-allowed; } .plat:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #ctNew .bar input[name=product] { flex: 1 1 260px; font-size: 17px; height: 48px; } #ctNew .bar .main { min-height: 48px; }
+  @media (max-width: 860px) { .shell { display: block; padding: 18px 14px 56px; } aside { position: static; max-height: none; overflow: visible; } h1 { margin-left: 0; } nav { display: flex; overflow-x: auto; margin-bottom: 14px; padding-bottom: 6px; } nav span { display: none; } nav button { white-space: nowrap; flex: none; } #extNow, #nt { margin: 0 0 14px; } section { padding: 18px 16px; } }
+  @media (max-width: 620px) { .row, .pair { grid-template-columns: 1fr; } .acts { justify-content: start; } .kv { grid-template-columns: 1fr; gap: 2px; } .kv > dd { margin-bottom: 10px; } }
+</style>
+<div class="shell"><aside><h1>Marketing Hub</h1><nav role="tablist" id="tabs"></nav><div class="muted" id="extNow"></div><details id="nt"><summary>Ghi chỗ cần sửa</summary><form id="ntf"><textarea class="wide" name="text" rows="3" required aria-label="Chỗ cần sửa" placeholder="Ở mục này muốn đổi gì?"></textarea><button>Ghi lại</button></form></details></aside><main>
+  <p id="msg" role="status" class="bad"></p>
+  <div data-tab="Hướng nội dung"><section><h2>Sản phẩm nào?</h2><form id="ctNew"><div class="bar"><input name="product" required minlength="2" maxlength="160" aria-label="Tên sản phẩm" placeholder="Ví dụ: Bình giữ nhiệt"><button class="main">Tìm hướng nội dung</button></div>
+      <details><summary>Có sẵn mã hàng hoặc thông số thì điền thêm</summary><div class="bar"><label>Mã hàng sẽ gắn link<input name="sku" maxlength="80"></label><label>Phiên bản<input name="variant" maxlength="120" placeholder="Ví dụ: 500 ml, nắp bật"></label></div>
+        <textarea class="wide" name="spec" rows="3" style="margin-top:10px" aria-label="Thông số" placeholder="Thông số có căn cứ của đúng mẫu này, chép từ bao bì hoặc trang nhà bán"></textarea>
+        <label class="muted"><input type="checkbox" name="ref_jp"> Tham khảo thêm cách kể của video Nhật</label></details></form>
+      <p class="muted">Chrome tìm trên TikTok và YouTube, AI rút ra 3 tới 5 hướng để anh chọn (2 lượt AI). Chọn hướng nào thì AI viết kịch bản đọc và hình cho hướng đó, một AI khác kiểm lại (2 lượt nữa). Không cần quay, không đăng gì cả.</p><p class="muted" id="ctChrome"></p></section>
+    <div id="content"></div></div>
+  <div data-tab="Tổng quan"><section id="startBox"><h2 id="startTitle">Bắt đầu</h2><div id="start"></div></section>
+    <section><h2>Đang chờ bạn</h2><div id="todo"></div></section>
+    <section><h2>Lượt chạy gần đây</h2><div id="recent"></div></section>
+    <section><h2>Từ trước tới nay</h2><div class="stats" id="totals"></div></section>
+    <section><h2>Chrome và nick</h2><p class="muted">Mỗi Chrome là một nick, có Brain, trợ lý, giọng và hạn mức riêng. Nick mới lập hoặc lâu không dùng thì đặt đúng loại: hạn mức tăng dần từng ngày tới đủ, việc dư tự chờ sang mai. Có từ hai Chrome trở lên thì chọn Chrome nào chỉ đọc bài, Chrome nào chỉ đăng, để nick chính không phải đi cào.</p><div id="devices"></div><div class="bar"><button type="button" class="who">Xem đang đăng nhập nick nào</button></div>
+    <div class="bar"><a class="btn" href="/ext/marketing-hub/extension.zip">Tải extension</a><button id="mk" type="button">Tạo mã ghép cho máy khác</button><span class="code" id="code"></span></div>
+    <p class="muted" id="codeHelp"></p></section></div>
+  <div data-tab="Quét insight"><section><h2>Khách và đối thủ đang nói gì</h2><p class="muted">Đọc bài kèm bình luận. Quét xong, nhắn Javis "phân tích các lượt quét mới" để rút insight vào Brain.</p><form class="form" data-kind="insight">
+      <label class="f">Nguồn<textarea class="wide" name="src" rows="4" placeholder="Mỗi dòng một nguồn: link nhóm, fanpage, trang cá nhân, trang tìm kiếm trong nhóm hoặc link một bài"></textarea></label>
+      <label class="f">Quy tắc<input class="wide" name="rule" placeholder="Tệp khách là ai, lấy bài nào, mỗi bài cần rút ra điều gì"></label>
+      <fieldset class="plats"><legend>Nền tảng, khi không dán link</legend></fieldset>
+      <div class="bar"><label>Đọc qua<input type="number" name="read_max" value="30" min="1" max="100"></label><label>Giữ lại<input type="number" name="keep_top" value="30" min="1" max="50"></label>
+        <label>Bình luận mỗi bài<input type="number" name="comments_per_post" value="30" min="1" max="100"></label>
+        <label>Đăng trong<select name="days"><option value="0">Mọi lúc<option value="7">7 ngày<option value="30">30 ngày<option value="90">90 ngày</select></label></div>
+      <div class="bar"><label>Bắt đầu lúc<input type="datetime-local" name="run_at"></label><label>Lặp lại<select name="repeat_hours"><option value="0">Không<option value="24">Mỗi ngày<option value="168">Mỗi tuần</select></label>
+        <label>Chrome<select name="chrome" class="chrome"></select></label><button class="main">Xếp việc</button></div></form></section>
+    <section><h2>Các lượt quét</h2><div id="insightJobs"></div></section></div>
+  <div data-tab="Cào bài viral"><section><h2>Kéo bài từ đâu</h2><p class="muted">Mỗi dòng một nguồn, trộn được: link page, nhóm, bài viết, bộ sưu tập đã lưu; từ khoá; #hashtag; @kênh. Muốn trộn nền tảng thì ghi trước nguồn, ví dụ <b>tiktok: #xetai</b>.</p><form class="form" data-kind="viral">
+      <label class="f">Nguồn<textarea class="wide" name="src" rows="4" placeholder="Mỗi dòng một nguồn"></textarea></label>
+      <div class="bar"><button type="button" id="srcSaved">Lấy mục Đã lưu của tôi</button><button type="button" id="srcAi">Chưa có nguồn, để AI tìm (1 lượt AI)</button></div>
+      <label class="f">Quy tắc cào bài<input class="wide" name="rule" placeholder="Viết bằng lời của bạn: lấy bài kiểu gì, bỏ bài kiểu gì. AI làm theo khi lọc lại"></label>
+      <fieldset class="plats"><legend>Nền tảng, khi không dán link</legend></fieldset>
+      <div class="bar"><label>Đọc qua<input type="number" name="read_max" value="40" min="1" max="100"></label><label>Giữ bài mạnh nhất<input type="number" name="keep_top" value="20" min="1" max="50"></label>
+        <label title="Thích, bình luận và chia sẻ cộng lại. YouTube chỉ hiện lượt xem nên tính lượt xem.">Chỉ lấy bài từ (tương tác)<input type="number" name="min_interactions" value="500" min="0"></label>
+        <label>Bình luận mỗi bài<input type="number" name="comments_per_post" value="0" min="0" max="100"></label>
+        <label>Đăng trong<select name="days"><option value="0">Mọi lúc<option value="7">7 ngày<option value="30">30 ngày<option value="90">90 ngày</select></label></div>
+      <div class="bar"><label>Bắt đầu lúc<input type="datetime-local" name="run_at"></label><label>Lặp lại<select name="repeat_hours"><option value="0">Không<option value="24">Mỗi ngày<option value="168">Mỗi tuần</select></label>
+        <label>Chrome<select name="chrome" class="chrome"></select></label><button class="main">Xếp việc</button></div>
+      <label class="muted" style="display:block"><input type="checkbox" name="after_ai"> Cào xong thì AI lọc lại theo quy tắc<span class="drv" hidden> rồi đưa lên Google Drive</span> (1 lượt AI mỗi nguồn, chạy khi trang này đang mở)</label>
+      <label class="muted" style="display:block"><input type="checkbox" name="video"> Lưu cả tệp video có tiếng vào Brain (Facebook, Instagram, Threads; mỗi tệp tối đa 80 MB). Đó là video của người khác: để xem lại và học, muốn dùng lại phải xin phép</label></form></section>
+    <section><h2>Các lượt cào</h2><p class="muted" id="dest"></p><div id="paused"></div><div id="viralJobs"></div></section></div>
+  <div data-tab="Kho bài"><section><h2>Bài mạnh nhất</h2><p class="muted">"Gấp mấy lần" so với trung vị của lượt đọc: cùng một kênh, hoặc chỉ là một mẫu tìm kiếm. Con số này cho biết bài nổi bật, không cho biết bài đang tăng tốc.</p><div class="bar"><label>Nền tảng<select id="flt"><option value="">Tất cả<option>facebook<option>instagram<option>threads<option>tiktok<option>x<option>linkedin<option>youtube</select></label><label>Xếp theo<select id="srt"><option value="score">Tổng tương tác<option value="times_normal">Vượt trội so với bài thường</select></label></div><div id="items" style="margin-top:12px"></div></section></div>
+  <div data-tab="Khách tiềm năng"><section><h2>Người đang hỏi mua</h2><p class="muted">AI đánh dấu bài của người đang có nhu cầu và soạn sẵn một câu trả lời. Sửa câu đó, bấm Chờ bình luận, rồi sang tab Làm lần lượt bấm Bắt đầu: nó mở từng bài, điền sẵn, bạn tự bấm gửi.</p><div class="bar"><button type="button" class="main" id="askLeads">Lọc khách từ các bài mới cào (1 lượt AI)</button></div><div id="leads" style="margin-top:12px"></div></section>
+    <section><h2>Kết bạn với người đã tương tác</h2><p class="muted">Người đã bình luận ở bài của bạn, hoặc đang hỏi mua. Chọn người rồi xếp: Chrome mở trang của từng người, bạn xem qua và tự bấm Thêm bạn bè. <span id="friendLeft"></span></p><div id="people"></div>
+      <div class="bar"><button type="button" class="main" id="addFriends">Xếp kết bạn</button></div></section></div>
+  <div data-tab="Làm lần lượt"><section><h2>Việc đang chờ</h2><p class="muted">Bấm Bắt đầu, Chrome mở từng chỗ một: bài đăng, câu trả lời được điền sẵn vào đúng ô; nút kết bạn, nút Thích được khoanh lại. Bạn xem rồi bấm nút cuối, nó ghi nhận và tự sang việc kế.</p><div id="kinds"></div><div id="tasks"></div></section>
+    <section><h2>Thả cảm xúc và bình luận theo danh sách</h2><form class="form" id="eg"><textarea class="wide" name="lines" rows="5" required aria-label="Danh sách bài" placeholder="Mỗi dòng một bài Facebook. Chỉ có link: thả cảm xúc.&#10;Thêm dấu | và một câu: bình luận câu đó. Mỗi bài cần một câu riêng.&#10;https://www.facebook.com/... | Bên em cũng gặp vụ nắp bị rỉ, thay gioăng là hết ạ"></textarea>
+      <div class="bar"><label>Chrome<select name="chrome" class="chrome"></select></label><button class="main">Xếp việc</button></div><label class="muted" style="display:block"><input type="checkbox" name="like" checked> Bài có bình luận thì nhắc bấm Thích luôn</label></form></section></div>
+  <div data-tab="Đăng bài"><section><h2>Soạn bài</h2><form class="form" id="wr">
+      <label class="f">Nội dung bài<textarea class="wide" name="message" rows="6" placeholder="Viết ở đây, hoặc nhắn Javis soạn giúp rồi sửa lại"></textarea></label>
+      <div class="pair"><label class="f">Link đính kèm<input class="wide" name="link" placeholder="Muốn chia sẻ bài từ Trang thì dán link bài đó"></label><button type="button" id="pickPost">Chọn bài trên Trang để chia sẻ</button></div><div class="pick" id="pagePosts" hidden></div>
+      <div class="pair"><label class="f">Ảnh hoặc video<input class="wide" name="photos" placeholder="Đường dẫn trong Brain, cách nhau bằng dấu phẩy"></label><label class="btn">Chọn ảnh, video từ máy<input type="file" id="files" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.mp4" hidden></label></div><div class="muted" id="filesInfo"></div>
+      <div class="bar"><label>Đăng ở đâu<select name="to"><option value="draft">Fanpage (tạo nháp)<option value="list">Danh mục nhóm<option value="me">Trang cá nhân</select></label><label id="wp" hidden>Trang<select name="page_id"></select></label><label id="wl" hidden>Danh mục<select name="group_list"></select></label><label>Chrome<select name="chrome" class="chrome"></select></label><label>Hẹn giờ<input type="datetime-local" name="schedule_at"></label><button class="main">Lưu bài</button></div></form>
+      <p class="muted">Bài Fanpage lưu thành nháp, xem lại rồi bấm Đăng lên Trang. Bài nhóm và trang cá nhân vào hàng Làm lần lượt: Chrome mở từng nhóm, điền sẵn chữ và ảnh; bạn bấm Đăng, nó tự sang nhóm kế và theo dõi bình luận bài vừa đăng trong 3 ngày. <span id="leftToday"></span></p></section>
+    <section><h2>Bài nháp và bài chờ đăng</h2><div id="posts"></div></section>
+    <section><h2>Danh mục nhóm</h2><form class="form" id="gl"><label class="f">Tên danh mục<input class="wide" id="gname" placeholder="Ví dụ: Nhóm xe tải Hải Dương"></label><label class="f">Link các nhóm<textarea class="wide" id="gurls" rows="3" placeholder="Mỗi dòng một link nhóm Facebook, tối đa 20"></textarea></label><div class="bar"><button type="button" id="myGroups">Lấy các nhóm nick này đã vào</button><button class="main">Lưu danh mục</button></div><div class="pick" id="groupPick" hidden></div></form><div id="lists"></div></section></div>
+  <div data-tab="Bình luận"><section><h2>Bình luận chờ xử lý</h2><div class="bar"><button type="button" id="cmNow">Đọc bình luận mới trên Trang</button><button type="button" class="main" id="cmDraft">AI soạn câu trả lời (1 lượt AI)</button><button type="button" id="cmAll">Duyệt hết câu đã soạn</button><button type="button" id="cmSend" hidden></button><button type="button" id="cmDo" hidden></button></div>
+      <p class="muted">Câu cho bình luận trên Trang: duyệt rồi bấm gửi, Javis trả lời qua Facebook chính thức. Câu cho bài cá nhân và bài nhóm: duyệt rồi làm lần lượt, bạn tự bấm gửi.</p><div id="inbox"></div></section>
+    <section><h2>Bài đang theo dõi thêm</h2><p class="muted">Bài gần đây trên Trang luôn được kiểm. Bài trên trang cá nhân hoặc trong nhóm thì dán link: Chrome của bạn mở bài đó vài giờ một lần, bình luận mới hiện ở trên. Theo dõi cả trang cá nhân thì khỏi dán từng bài. Bài đăng qua tab Làm lần lượt tự vào đây.</p>
+      <form id="wt"><div class="bar"><label style="flex:1 1 280px">Link bài<input name="url" class="wide" required placeholder="https://www.facebook.com/..."></label><label>Đọc lại<select name="hours"><option value="3">3 giờ một lần<option value="6" selected>6 giờ một lần<option value="24">Mỗi ngày</select></label><label>Chrome<select name="chrome" class="chrome"></select></label><button class="main">Theo dõi</button><button type="button" id="wtMe">Theo dõi trang cá nhân</button></div></form><div id="watched"></div></section>
+    <section><h2>Cách trả lời theo từng Trang</h2><form class="form" id="pf">
+    <div class="bar"><label>Trang, để trống là mọi Trang<input id="ppid" inputmode="numeric" list="pages"></label><datalist id="pages"></datalist><label>Trợ lý<input id="pagent" list="agents"></label><datalist id="agents"></datalist><label>Từ giờ<input type="number" id="pa" value="7" min="0" max="23"></label><label>Tới giờ<input type="number" id="pb" value="22" min="1" max="24"></label></div>
+    <label class="f">Tài liệu trong Brain phải đọc trước<input class="wide" id="pknow" placeholder="Ví dụ: wiki/bang-gia.md"></label><label class="f">Giọng văn và điều cấm<textarea class="wide" id="pvoice" rows="3" placeholder="Ví dụ: xưng em, không báo giá lăn bánh, mời khách nhắn tin"></textarea></label><button class="main">Lưu cách trả lời</button></form><div id="profiles"></div></section>
+    <section><h2>Tự trả lời trên Trang</h2><p id="autoNow"></p><p class="muted">Trong khung giờ đã đặt ở trên, AI đọc bình luận mới, soạn câu trả lời theo giọng và tài liệu của Trang. Câu nào nó chắc thì tự gửi; câu có số tiền, link, số điện thoại thì luôn chờ bạn duyệt. Mỗi vòng 2 lượt AI: một lượt chỉ soạn, một lượt chỉ gửi.</p>
+      <div class="bar"><label>Bao lâu một vòng<select id="autoH"><option value="1">1 giờ<option value="2" selected>2 giờ<option value="4">4 giờ</select></label><button type="button" class="main" id="autoBtn">Bật tự trả lời</button></div></section></div>
+  <div data-tab="Thống kê"><section><h2>Bài trên Fanpage</h2><div class="bar"><button type="button" id="rpNow">Đọc số liệu mới</button></div><div id="report" style="margin-top:12px"></div></section><section><h2>Bài đã đăng vào nhóm và trang cá nhân</h2><p class="muted">Tương tác được đọc lại mỗi 12 giờ trong 3 ngày đầu.</p><div id="donePosts"></div></section><section><h2>Nhóm nào hay lên bài</h2><div id="gstats"></div></section></div>
+  <div data-tab="Chỉnh sửa"><section><h2>Dặn AI làm theo ý bạn</h2><p class="muted">Viết bằng lời thường. Lời dặn có tác dụng từ lượt AI kế tiếp và vẫn còn khi cập nhật plugin. Cách trả lời bình luận thì đặt riêng cho từng Trang ở tab Bình luận.</p><div id="rules"></div></section>
+    <section><h2>Chỗ cần sửa trong plugin</h2><p class="muted">Đang dùng mà thấy chỗ nào chưa ưng, mở Ghi chỗ cần sửa ở thanh bên và viết một câu. Gom vài chỗ rồi chép một lần, dán cho người sửa plugin.</p><div id="notes"></div>
+      <div class="bar" id="noteBar"><button class="main" type="button" id="noteCopy">Chép tất cả để gửi</button><button type="button" id="noteClear">Đã sửa xong, xoá hết</button></div></section>
+    <section><h2>Cập nhật plugin</h2><p id="upInfo"></p><div class="bar"><label class="btn" id="upPick">Chọn tệp bản mới (.zip)<input type="file" id="upFile" accept=".zip" hidden></label><button type="button" id="upCheck" hidden>Tìm bản mới trên GitHub</button><button class="main" type="button" id="upGo" hidden></button><a class="btn main" id="upOn" href="/#p=plugins" target="_top" hidden>Mở trang Công cụ để bật lại</a></div><div id="upNotes"></div></section></div>
+  <div data-tab="Cài đặt"><section><h2>Tự kiểm bộ đọc</h2><p class="muted">Mở thử 7 nền tảng và đọc vài bài để biết chỗ nào chạy tốt, chỗ nào hỏng.</p>
+      <div class="bar"><button class="main" type="button" id="ck">Kiểm tra 7 nền tảng</button><a class="btn" href="/ext/marketing-hub/report.json">Tải gói báo lỗi</a></div><div id="checks"></div>
+      <p class="muted">Gói báo lỗi chỉ có bộ khung của trang: chữ và số trong bài đã được che. Gửi gói này cho người sửa plugin khi có nền tảng bị hỏng.</p></section>
+    <section><h2>Giới hạn và nơi lưu</h2><form class="form" id="st"><div class="bar"><label>Số nguồn mỗi ngày trên mỗi nền tảng<input type="number" id="sd" min="1" max="100"></label><label>Bài nhóm và bình luận mỗi ngày<input type="number" id="sp" min="1" max="30"></label><label>Câu trả lời mỗi ngày<input type="number" id="srp" min="1" max="100"></label><label>Kết bạn mỗi ngày<input type="number" id="sfr" min="1" max="20"></label><label>Cảm xúc mỗi ngày<input type="number" id="src" min="1" max="50"></label><label>Chạy từ giờ<input type="number" id="sa" min="0" max="23"></label><label>Tới giờ<input type="number" id="sb" min="1" max="24"></label></div>
+    <p class="muted">Hạn mức tính cho từng Chrome. Đăng, kết bạn dồn dập là lý do nick bị khoá nhiều nhất, nên để thấp.</p><label class="muted" style="display:block"><input type="checkbox" id="saw"> Bài vừa đăng vào nhóm, trang cá nhân thì tự theo dõi bình luận 3 ngày</label>
+    <p id="drvInfo" class="muted"></p>
+    <label class="muted" style="display:block">Hoặc thư mục Google Drive trên máy chạy Javis, để chép thêm một bản<input class="wide" id="sm" placeholder="/Users/ten/Library/CloudStorage/GoogleDrive-.../My Drive/Marketing"></label>
+    <label class="muted" style="display:block"><input type="checkbox" id="savi"> Cho phần hướng nội dung nhận bằng chứng từ AVI (chưa kiểm với AVI thật)</label>
+    <label class="muted" style="display:block">Thư mục nhận ứng viên nghiên cứu (cho AVI), để trống là không ghi tệp<input class="wide" id="srd"></label>
+    <label class="muted" style="display:block">Kho GitHub chứa bản cập nhật<input class="wide" id="sr" placeholder="ten-tai-khoan/marketing-hub"></label>
+    <button class="main">Lưu cài đặt</button></form></section></div>
+</main></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (t, props = {}, ...kids) => { const e = Object.assign(document.createElement(t), props); e.append(...kids); return e; };
+const STATUS = { waiting: "đang chờ", running: "đang chạy", done: "xong", failed: "không xong", cancelled: "đã huỷ", skipped: "bỏ qua", draft: "nháp", publishing: "đang đăng", published: "đã đăng", unknown: "chưa rõ đã gửi chưa", rejected: "nhóm từ chối", new: "mới", suggested: "có gợi ý", approved: "đã duyệt, chờ gửi" };
+const say = (t) => { $("msg").textContent = t || ""; };
+let DATA = null, first = true;
+async function act(action, more = {}) {
+  const r = await fetch("/ext/marketing-hub/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...more }) });
+  const d = await r.json().catch(() => ({})); say(r.ok ? "" : d.error || "Có lỗi"); if (r.ok && action !== "code") load(action === "settings"); if (r.ok && RUN.includes(action)) tell("run"); return r.ok ? d : null;
+}
+// ---- Extension trên chính Chrome này: bấm ở trang là chạy luôn, khỏi mở extension
+const RUN = ["collect", "who", "check", "watch", "groups_mine", "content_start"];
+let EXT = null;
+const tell = (what, kinds) => window.postMessage({ mkt: "ask", do: what, kinds }, location.origin);
+window.addEventListener("message", (e) => { if (e.source === window && e.origin === location.origin && e.data?.mkt === "answer") { EXT = e.data.ok ? e.data : null; drawExt(); } });
+function drawExt() {
+  const old = EXT && DATA && EXT.version !== DATA.extension;
+  $("extNow").replaceChildren(EXT ? `Chrome này: ${EXT.name && DATA?.devices.length && !DATA.devices.some((x) => x.name === EXT.name) ? "đã đổi tên" : EXT.name || "đã ghép"}. ${(EXT.state || "Đang rảnh").replace(/\.+$/, "")}.` : DATA?.devices.some((x) => x.ext !== DATA.extension) ? `Extension trên Chrome đang là bản cũ. Bấm biểu tượng Marketing Hub trên thanh Chrome, bấm Cập nhật extension lên ${DATA.extension}, rồi tải lại trang này.` : DATA?.devices.length ? "Trang này không mở bằng Chrome đã ghép: việc xếp ở đây sẽ do Chrome đã ghép làm." : "Chưa ghép Chrome.",
+    ...(EXT && !EXT.auto ? [btn("Bật tự chạy", () => tell("auto"))] : []), ...(old ? [btn(`Cập nhật extension lên ${DATA.extension}`, () => tell("update"))] : []));
+}
+const begin = (kinds) => { if (EXT) { tell("assist", kinds); say(""); } else say("Trên Chrome đã ghép, bấm biểu tượng Marketing Hub rồi bấm Bắt đầu làm lần lượt."); };
+const btn = (text, fn) => el("button", { textContent: text, onclick: fn, type: "button" });
+const row = (title, sub, ...b) => el("div", { className: "row" }, el("div", {}, title, el("div", { className: "muted", textContent: sub })), el("div", { className: "acts" }, ...b.filter(Boolean)));
+const fill = (id, rows, empty) => $(id).replaceChildren(...(rows.length ? rows : [el("p", { className: "muted", textContent: empty })]));
+const link = (url, text) => /^https:\/\//.test(url || "") ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: text || url }) : el("span", { textContent: text || url || "" });
+const nums = (i) => [["thích", i.likes], ["bình luận", i.comments], ["chia sẻ", i.shares], ["lượt xem", i.views]].filter(([, v]) => v != null).map(([k, v]) => `${v.toLocaleString("vi")} ${k}`).join(", ") || "không rõ số tương tác";
+
+const panels = [...document.querySelectorAll("[data-tab]")], TABS = {};
+const MENU = [["", ["Tổng quan"]], ["Nội dung", ["Hướng nội dung", "Cào bài viral", "Quét insight", "Kho bài"]], ["Tương tác", ["Đăng bài", "Bình luận", "Khách tiềm năng", "Làm lần lượt"]], ["Theo dõi và sửa", ["Thống kê", "Chỉnh sửa", "Cài đặt"]]];
+let TAB = ""; function show(name) { TAB = name; panels.forEach((p) => { p.hidden = p.dataset.tab !== name; }); for (const [n, b] of Object.entries(TABS)) b.setAttribute("aria-selected", n === name); TABS[name].scrollIntoView({ block: "nearest", inline: "center" }); history.replaceState(null, "", "#" + encodeURIComponent(name)); }
+for (const [title, names] of MENU) { if (title) $("tabs").append(el("span", { textContent: title })); for (const n of names) { const b = TABS[n] = btn(n, () => { show(n); scrollTo(0, 0); }), i = el("i"); b.setAttribute("role", "tab"); i.setAttribute("aria-hidden", "true"); b.append(i); $("tabs").append(b); } }
+const ICON = { "Tổng quan": "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "Hướng nội dung": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM15.500 8.500l-2 5-5 2 2-5z", "Cào bài viral": "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2.500-5 .3 1.500 1 2.300 2 2.500-.3-3 .1-6 1.500-8.500z", "Quét insight": "M17 10.500a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0zM15.500 15.500L20 20", "Kho bài": "M4 5h16v4H4zM5.500 9v10h13V9M10 13h4", "Đăng bài": "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3",
+  "Bình luận": "M4 5h16v11h-8l-4 4v-4H4z", "Khách tiềm năng": "M15.500 8a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0zM5 20c.5-4 3-6 7-6s6.500 2 7 6", "Làm lần lượt": "M4 6l1.500 1.500L8 5M4 12.500L5.500 14 8 11.500M4 19l1.500 1.500L8 18M12 6h8M12 12.500h8M12 19h8", "Thống kê": "M5 20v-7M12 20V5M19 20V10", "Chỉnh sửa": "M4 8h8M16 8h4M4 16h4M12 16h8M14 6v4M10 14v4", "Cài đặt": "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100" };
+Object.values(TABS).forEach((b, i) => { b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true" style="--h:${(10 + i * 29) % 360}"><path d="${ICON[b.textContent]}"/></svg>`); });
+const badge = (n, v) => { TABS[n].lastChild.textContent = v || ""; };
+const want = decodeURIComponent(location.hash.slice(1)); show(TABS[want] ? want : "Hướng nội dung");
+
+function job(j) {
+  const when = j.status === "waiting" && j.run_at ? `chạy từ ${j.run_at}` : j.finished || j.created;
+  const more = [STATUS[j.status] || j.status, when, j.repeat_h && `lặp mỗi ${j.repeat_h} giờ`, j.chrome, j.status === "done" && `đọc ${j.found} giữ ${j.kept}`,
+    j.status === "waiting" && j.ai && "AI đang chọn từ khoá; quá 10 phút thì tìm bằng chính câu mô tả", j.kind === "insight" && j.status === "done" && (j.analysed ? "đã rút insight" : "chưa rút insight")].filter(Boolean).join(", ");
+  const t = el("span", { textContent: `${j.platform}: ${j.source}` }); if (j.kind === "research") t.append(el("span", { className: "tag", textContent: "nghiên cứu" })); if (j.min_inter) t.append(el("span", { className: "tag", textContent: `từ ${j.min_inter.toLocaleString("vi")} tương tác` })); if (j.origin === "chat") t.append(el("span", { className: "tag", textContent: "do AI" }));
+  const done = j.status === "done" && j.kept > 0 && !j.analysed;
+  const again = ["viral", "insight"].includes(j.kind);
+  return row(t, more + (j.note ? `. ${j.note}` : ""), again && j.status !== "running" && btn(j.status === "waiting" ? "Sửa" : "Làm lại", () => refill(j)), j.status === "waiting" && btn("Huỷ", () => act("cancel_job", { id: j.id })), done && j.kind === "insight" && btn("Rút insight (1 lượt AI)", () => askAI(j.id)),
+    done && j.kind === "viral" && j.has_rule > 0 && btn("AI lọc theo quy tắc (1 lượt AI)", () => askAI(j.id)), DATA.drive.ready && DATA.drive.waiting[j.id] && btn("Đưa lên Drive (1 lượt AI)", () => askAI(j.id, "drive")));
+}
+// Đổ lựa chọn của một lượt cũ vào ô nhập để chỉnh rồi xếp lại. Lượt còn chờ thì lượt mới thay nó.
+const put = (i, v) => { if (!i) return; if (i.type === "checkbox") { i.checked = !!v; return; } if (i.tagName === "SELECT" && ![...i.options].some((o) => o.value === String(v))) i.append(new Option(v, v)); i.value = v; };
+function refill(j) {
+  const f = document.querySelector(`form[data-kind="${j.kind}"]`), wait = j.status === "waiting";
+  for (const [k, v] of Object.entries({ src: `${j.platform}: ${j.source}`, rule: j.rule, read_max: j.read_max, keep_top: j.keep_top, min_interactions: j.min_inter, comments_per_post: j.comments, days: j.days, run_at: wait ? j.run_iso : "", repeat_hours: j.repeat_h, chrome: j.chrome, after_ai: j.after_ai, video: j.video })) put(f.elements[k], v);
+  f.dataset.instead = wait ? j.id : ""; drawPlatforms(DATA); mark(f, wait && `Thay lượt đang chờ số ${j.id}`); show(j.kind === "insight" ? "Quét insight" : "Cào bài viral"); f.scrollIntoView({ block: "center" }); f.src.focus();
+}
+// Nút chính của một ô nhập đang dùng để sửa thứ cũ; bấm Thôi thì về lại lúc tạo mới.
+function mark(f, text) {
+  const b = f.querySelector("button.main"); b.dataset.was ||= b.textContent; b.textContent = text || b.dataset.was; f.querySelector(".stop")?.remove();
+  if (text) b.after(Object.assign(btn("Thôi sửa", () => { f.reset(); f.dataset.instead = f.dataset.old = ""; mark(f); if (DATA) drawPlatforms(DATA); }), { className: "stop" }));
+}
+async function askAI(id, only, quiet) {
+  const q = await post("job_ai", { id, only }); if (!q.go) { if (quiet) return; if (q.error) say(q.error); else say("Đã gọi AI cho lượt này rồi, đợi vài phút."); return; }
+  const r = await newWake(q, 0); await load(); say(r.ok ? q.warn || "" : `Chưa gọi được AI: ${r.error || "không rõ lý do"}`);
+}
+// ---- nền tảng: nick đang đăng nhập, chỉ chọn được nơi dùng được
+const idle = (d) => ["post", "read"].filter((r) => d.devices.length && d.devices.every((x) => x.nick.role === r)).map((r) => `Mọi Chrome đang để "${ROLE[r]}" nên việc ${r === "post" ? "cào bài" : "đăng và trả lời"} không chỉ định Chrome sẽ nằm chờ.`);
+const ROLE = { "": "Cả đọc và đăng", read: "Chỉ đọc bài", post: "Chỉ đăng và trả lời" };
+const PLATS = ["facebook", "instagram", "threads", "tiktok", "x", "linkedin", "youtube"], NAME = { facebook: "Facebook", instagram: "Instagram", threads: "Threads", tiktok: "TikTok", x: "X", linkedin: "LinkedIn", youtube: "YouTube" }, OPEN = ["tiktok", "youtube"];
+function account(d, p, chrome) {
+  const all = Object.entries(d.login).filter(([c]) => !chrome || c === chrome).map(([, v]) => v[p]).filter((v) => v && v.in != null), on = all.filter((v) => v.in);
+  if (d.paused[p]) return [`nghỉ tới ${d.paused[p]}`, false];
+  if (on.length) return [[...new Set(on.map((v) => v.name).filter(Boolean))].join(", ") || "đã đăng nhập", true];
+  return all.length ? ["chưa đăng nhập", OPEN.includes(p)] : ["chưa xem nick", true];
+}
+function drawPlatforms(d) {
+  for (const box of document.querySelectorAll(".plats")) {
+    if (!box.querySelector("input")) box.append(...PLATS.map((p) => el("label", { className: "plat" }, el("input", { type: "radio", name: "platform", value: p }), el("span", { textContent: NAME[p] }), el("small"))), Object.assign(btn("Xem nick", () => act("who", { chrome: box.form.chrome.value })), { className: "who" }));
+    for (const i of box.querySelectorAll("input")) { const [text, ok] = account(d, i.value, box.form.chrome.value); i.parentElement.querySelector("small").textContent = text; i.disabled = !ok; if (!ok) i.checked = false; }
+    if (!box.querySelector("input:checked")) { const i = box.querySelector("input:enabled"); if (i) i.checked = true; }
+  }
+  for (const b of document.querySelectorAll("button.who")) { b.disabled = !d.devices.length || d.accounts > 0; b.title = d.accounts ? `Chrome còn phải xem ${d.accounts} nơi` : "Mở trang chủ từng nơi, chỉ xem tên tài khoản"; }
+}
+const typed = {};      // câu trả lời đang gõ dở, để lần vẽ lại sau không mất
+function comment(m) {
+  const mine = m.comment_id.startsWith("link:"), fbk = /^https:\/\/([\w-]+\.)*facebook\.com\//.test(m.post_url || ""), shut = () => { const reply = box.value; delete typed[m.comment_id]; return act("replied", { comment_id: m.comment_id, reply }); };      // bài cá nhân, bài nhóm: chủ tự gửi
+  const box = el("textarea", { className: "wide", rows: 2, value: typed[m.comment_id] ?? m.reply, placeholder: "Câu trả lời", oninput: (e) => { typed[m.comment_id] = e.target.value; } }); box.setAttribute("aria-label", "Câu trả lời");
+  const r = row(el("span", { textContent: `${m.who || "Khách"}: ${m.message}` }), `${m.status === "approved" && mine ? "đã duyệt, chờ làm lần lượt" : STATUS[m.status]}. ${mine ? "Bài cá nhân hoặc nhóm" : "Bài trên Trang"}: ${m.post || m.post_id}`,
+    mine && fbk && btn(m.status === "approved" ? "Lưu lại" : "Duyệt", () => { const reply = box.value; delete typed[m.comment_id]; act("approve", { comment_id: m.comment_id, reply }); }), mine && !fbk && btn("Chép và mở bài", async () => { try { if (box.value.trim()) await navigator.clipboard.writeText(box.value); } catch { say("Trình duyệt chặn chép tự động"); } window.open(m.post_url, "_blank", "noopener"); }), mine && btn("Đã trả lời", shut),
+    !mine && m.status !== "unknown" && btn(m.status === "approved" ? "Lưu lại" : "Duyệt", () => { const reply = box.value; delete typed[m.comment_id]; act("approve", { comment_id: m.comment_id, reply }); }), btn("Bỏ qua", () => act("skip", { comment_id: m.comment_id })));
+  r.firstChild.append(box); return r;
+}
+const verdict = (c) => c.login ? "cần đăng nhập trên Chrome" : !c.read ? "hỏng, hãy gửi gói báo lỗi" : c.backup || c.lost > c.read ? "đọc được một phần, nên gửi gói báo lỗi" : "tốt";
+function lead(i) {
+  const k = "lead" + i.id, open = i.lead_status !== "contacted", fb = i.platform === "facebook" && open;
+  const box = el("textarea", { className: "wide", rows: 2, value: typed[k] ?? i.lead_reply, placeholder: "Câu bình luận cho riêng bài này", oninput: (e) => { typed[k] = e.target.value; } }); box.setAttribute("aria-label", "Câu bình luận");
+  const r = row(link(i.url, i.text || i.url), `${i.author || i.platform}. ${i.lead}. ${open ? "Chưa liên hệ" : "Đã liên hệ"}`,
+    fb && btn("Chờ bình luận", async () => { if (await act("comment", { post: { item: i.id, message: box.value } })) delete typed[k]; }), open && btn("Đã liên hệ", () => act("lead_done", { id: i.id })), btn("Bỏ", () => act("lead_drop", { id: i.id })));
+  if (i.author_url) r.firstChild.append(link(i.author_url, "Mở trang cá nhân"));
+  if (fb) r.firstChild.append(box);
+  return r;
+}
+const called = new Set();
+const busy = () => document.activeElement?.matches("#inbox textarea, #leads textarea, #people input");      // đang sửa câu trả lời thì đừng vẽ lại đè lên
+async function load(force) {
+  const r = await fetch("/ext/marketing-hub/data"); if (!r.ok) { say("Không tải được dữ liệu, hãy đăng nhập lại Javis"); return; }
+  const d = DATA = await r.json();
+  $("totals").replaceChildren(...[["Bài trong kho", d.totals.items], ["Khách tiềm năng", d.leads.length], ["Bài Fanpage đã đăng", d.totals.published], ["Bình luận đã trả lời", d.totals.replies], ["Lượt đăng nhóm", d.totals.groups]].map(([k, v], i) => { const e = el("div", {}, el("b", { textContent: v.toLocaleString("vi") }), k); e.style.setProperty("--h", 10 + i * 68); return e; }));
+  if (first || force) { $("sd").value = d.settings.daily; $("sp").value = d.settings.daily_posts; $("srp").value = d.settings.daily_replies; $("sfr").value = d.settings.daily_friends; $("src").value = d.settings.daily_reacts; $("saw").checked = d.settings.auto_watch; $("sa").value = d.settings.hour_from; $("sb").value = d.settings.hour_to; $("sm").value = d.settings.mirror; $("srd").value = d.settings.research_dir; $("savi").checked = d.settings.avi; $("sr").value = d.settings.repo; first = false; }
+  $("upInfo").textContent ||= `Đang dùng bản ${d.version}.`;
+  for (const s of document.querySelectorAll(".chrome")) { const c = s.value; s.replaceChildren(new Option("Chrome nào cũng được", ""), ...d.devices.map((x) => new Option(x.name + (x.nick.role ? ` (${ROLE[x.nick.role].toLowerCase()})` : ""), x.name))); s.value = d.devices.some((x) => x.name === c) ? c : ""; }
+  drawPlatforms(d); document.querySelectorAll(".drv").forEach((e) => { e.hidden = !d.drive.ready; });
+  $("drvInfo").textContent = d.drive.ready ? "Google Drive: Javis đã nối Google Workspace. Bài lưu trong Brain đưa lên được bằng nút Đưa lên Drive ở từng lượt cào, mỗi bài một thư mục." : "Google Drive: chưa nối. Nối Google Workspace ở trang Ứng dụng của Javis thì mỗi bài lên Drive thành một thư mục có nội dung, số liệu và ảnh.";
+  const gs = $("wr").group_list, gv = gs.value; gs.replaceChildren(...Object.keys(d.lists).map((k) => new Option(k, k))); if (gv in d.lists) gs.value = gv;
+  fill("recent", d.jobs.slice(0, 8).map(job), "Chưa có lượt nào.");
+  fill("insightJobs", d.jobs.filter((j) => j.kind === "insight").map(job), "Chưa có lượt quét nào.");
+  fill("viralJobs", d.jobs.filter((j) => !["insight", "check", "research"].includes(j.kind)).map(job), "Chưa có lượt cào nào.");
+  draw("devices", [d.devices, d.login, BRAINS, AGENTS], () => d.devices.length ? [...idle(d).map((t) => el("p", { className: "bad", textContent: t })), ...d.devices.map((x) => device(d, x))] : [el("p", { className: "muted", textContent: "Chưa có Chrome nào. Làm theo bước 1 ở phần Bắt đầu phía trên." })]);
+  drawHub(d); drawEdit(d);
+  $("paused").replaceChildren(...Object.entries(d.paused).map(([p, t]) => row(`${p === "post" ? "Đăng bài" : p} đang nghỉ tới ${t}`, "Nền tảng đòi đăng nhập, xác minh hoặc báo hạn chế. Mở nó trên Chrome xem trước khi chạy lại.", btn("Chạy lại", () => act("resume", { platform: p })))));
+  fill("items", d.items.filter((i) => !$("flt").value || i.platform === $("flt").value).sort((a, b) => (b[$("srt").value] || 0) - (a[$("srt").value] || 0)).map((i) => row(link(i.url, i.text || i.url), `${i.platform}${i.author ? `, ${i.author}` : ""}: ${nums(i)}${i.numbers_from.startsWith("dữ liệu") ? " (số gốc của trang)" : ""}${i.images > 1 ? `, ${i.images} ảnh` : ""}${i.images_missing ? `, còn khoảng ${i.images_missing} ảnh chưa lấy được` : ""}${i.times_normal ? `, gấp ${i.times_normal.toLocaleString("vi")} lần trung vị của ${i.compared_with}` : ""}${i.mixed_readings ? ", số liệu ghép từ nhiều lần đọc" : ""}`, i.video === "ready" && btn("Lưu video", () => act("save_video", { id: i.id })), i.video === "saved" && el("span", { className: "tag", textContent: "đã lưu video" }), btn("Viết bài mới (1 lượt AI)", () => askHub("rewrite", i.id)), i.platform === "facebook" && btn("Tương tác", () => { const t = $("eg").lines; t.value = [t.value.trim(), `${i.url} | `].filter(Boolean).join("\n"); show("Làm lần lượt"); t.focus(); }), i.drive && el("a", { href: `https://drive.google.com/drive/folders/${i.drive}`, target: "_blank", rel: "noopener noreferrer", textContent: "Mở trên Drive" }), btn("Xoá", () => act("delete_item", { id: i.id })))), "Kho đang trống.");
+  $("dest").textContent = d.brain ? `Lượt xếp từ trang này lưu vào Brain "${d.brain}", hoặc Brain riêng của nick nếu có đặt.` : "Chưa chọn Brain: lượt xếp từ trang này chỉ nằm trong kho bài. Chọn ở phần Bắt đầu của tab Tổng quan.";
+  drawContent(d);
+  for (const j of d.jobs) if (j.after_ai === 1 && j.status === "done" && j.kept > 0 && !called.has(j.id)) { called.add(j.id); askAI(j.id, "", true); }
+  $("leftToday").textContent = `Hôm nay còn đăng được ${d.posts_left} bài.`;
+  if (!busy()) fill("leads", d.leads.map(lead), "Chưa có khách tiềm năng nào.");
+  fill("checks", Object.entries(d.check).map(([p, c]) => row(`${p}: ${verdict(c)}`, c.login ? c.at : `đọc ${c.read} bài, ${c.text} bài đủ chữ, ${c.numbers} bài có số tương tác${c.lost ? `, sót ${c.lost}` : ""}. ${c.at}`)), "Chưa kiểm lần nào.");
+  draw("posts", [d.drafts, d.groups, d.my_groups], () => { const all = [...d.drafts.map((x) => post_(x.message || "(bài không có chữ)", `Nháp số ${x.id}, Fanpage, ${STATUS[x.status] || x.status}${x.schedule_at ? `, hẹn ${x.schedule_at.replace("T", " ")}` : ""}`, "posts", x.status === "draft" && { ...x, draft: x.id, photos: [...JSON.parse(x.photos || "[]"), x.video].filter(Boolean), due_at: x.schedule_at.slice(0, 16) }, x.status === "draft" && btn("Đăng lên Trang (1 lượt AI)", () => publish(x)), x.status === "draft" && btn("Huỷ", () => act("cancel_draft", { id: x.id })))),
+    ...d.groups.map((x) => post_(x.message, `${place(x.group_url)}, ${STATUS[x.status] || x.status}${x.due && x.status === "waiting" ? `, từ ${x.due}` : ""}`, "posts", x.status === "waiting" && x, x.status === "waiting" && btn("Huỷ", () => act("cancel_group", { id: x.id }))))]; return all.length ? all : [el("p", { className: "muted", textContent: "Chưa có bài nào." })]; });
+  fill("lists", Object.entries(d.lists).map(([k, v]) => row(k, `${v.length} nhóm`, btn("Sửa", () => { $("gname").value = k; $("gurls").value = v.join("\n"); $("gl").dataset.old = k; mark($("gl"), `Lưu lại "${k}"`); $("gl").scrollIntoView({ block: "center" }); $("gurls").focus(); }), btn("Xoá", () => act("delete_list", { name: k })))), "Chưa có danh mục nào.");
+  if (!busy()) fill("inbox", d.inbox.map(comment), "Không có bình luận nào chờ xử lý.");
+  fill("watched", d.watched.map((w) => row(link(w.url, w.title || w.url || w.post_id), w.look ? `${w.look}${w.every ? `. Đọc lại ${w.every} giờ một lần${w.next ? `, lần tới ${w.next}` : ""}` : ". Không còn lịch đọc, hãy thêm lại"}` : w.post_id, btn("Thôi theo dõi", () => act("unwatch", { post_id: w.post_id })))), "Chưa có bài nào.");
+  fill("profiles", Object.entries(d.profiles).map(([k, p]) => row(k === "default" ? "Mọi Trang" : `Trang ${k}`, [p.voice, p.agent && `trợ lý ${p.agent}`, p.knowledge && `đọc ${p.knowledge}`, p.hour_to && `${p.hour_from}h tới ${p.hour_to}h`].filter(Boolean).join(". "), btn("Sửa", () => { for (const [i, v] of [["ppid", k === "default" ? "" : k], ["pagent", p.agent || ""], ["pknow", p.knowledge || ""], ["pvoice", p.voice || ""], ["pa", p.hour_from ?? 0], ["pb", p.hour_to ?? 24]]) $(i).value = v; $("pf").scrollIntoView({ block: "center" }); $("pvoice").focus(); }))), "Chưa đặt cách trả lời nào.");
+  fill("gstats", d.group_stats.map((g) => { const n = g.done + g.rejected; return row(place(g.group_url), `${n ? `lên bài ${Math.round(g.done / n * 100)}% (${g.done}/${n})` : "chưa có kết quả"}${g.measured ? `, trung bình ${vn(Math.round(g.interactions / g.measured))} tương tác mỗi bài` : ""}, ${g.waiting} đang chờ`); }), "Chưa có lượt đăng nhóm nào.");
+  const rp = d.report;
+  fill("report", rp ? [el("p", { className: "muted", textContent: `${rp.posts} bài gần đây, điểm trung bình ${rp.average_score.toLocaleString("vi")}, xem lúc ${rp.at}. ` }), ...rp.best.map((p) => row(link(p.url, p.text || p.post_id), `${nums(p)}, điểm ${p.score.toLocaleString("vi")}`))] : [], 'Chưa có số liệu. Bấm Đọc số liệu mới.');
+}
+
+// ---- Hướng nội dung ----
+const STEPS = [["search", "Tìm video"], ["pick", "Chọn video đáng học"], ["deep", "Đọc kỹ"], ["base", "Đọc cả kênh để so"], ["rank", "Rút hướng"]], WRITE = [["script", "Viết kịch bản"], ["check", "Kiểm lại"]];
+const VERDICT = { narrow: "thu hẹp", reject: "bác" }, PART = { title: "Tiêu đề", "post.title": "Tiêu đề bài", "post.caption": "Chú thích", "post.cover": "Ảnh bìa", "post.cta": "Lời mời" };
+const HOW = { ai_image: "ảnh AI", ai_video: "video AI", graphic: "đồ hoạ", text: "chữ trên màn hình", stock: "kho hình có phép", seller: "ảnh nhà bán, có phép" }, EFFORT = { low: "dễ làm", medium: "vừa sức", high: "tốn công" };
+const partName = (k) => PART[k] || (k[0] === "h" ? `Mở đầu ${"AB"[k[1] - 1]}` : k[0] === "s" ? `Cảnh ${k.slice(1)}` : `Sự thật ${k.slice(1)}`), vn = (n) => Number(n).toLocaleString("vi");
+const opened = new Set(), post = (action, more) => fetch("/ext/marketing-hub/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...more }) }).then((r) => r.json());
+const fold = (key, title, ...kids) => { const e = el("details", { open: opened.has(key), ontoggle: () => (e.open ? opened.add(key) : opened.delete(key)) }, el("summary", { textContent: title }), ...kids); return e; };
+const kv = (...pairs) => { const e = el("dl", { className: "kv" }); for (const [k, v] of pairs) if (v) e.append(el("dt", { textContent: k }), el("dd", {}, v)); return e; };
+const copy = (label, make) => btn(label, async (e) => { try { await navigator.clipboard.writeText(make()); e.target.textContent = "Đã chép"; } catch { say("Trình duyệt chặn chép tự động"); } });
+const voiceOnly = (p) => [p.hooks[0].text, ...p.scenes.map((s) => s.voice)].join("\n");
+const prompts = (p) => p.scenes.map((s, i) => `Cảnh ${i + 1} (${HOW[s.how]}, ${vn(s.seconds)} giây): ${s.prompt || s.visual}`).join("\n\n");
+function sheet(b, d) {      // bản chữ để gửi cho người dựng
+  const s = d.script, p = s.body, l = [`KỊCH BẢN: ${p.title}`, `Sản phẩm: ${b.product}${b.sku ? ` (${b.sku}${b.variant ? `, ${b.variant}` : ""})` : ""}. Bản ${s.version}, ${s.approved ? "đã duyệt" : "CHƯA duyệt"}, khoảng ${s.seconds} giây`, "", ...p.hooks.map((h, i) => `Mở đầu ${"AB"[i]}: ${h.text}`), ""];
+  p.scenes.forEach((x, i) => l.push(`Cảnh ${i + 1} (${vn(x.seconds)} giây)`, `  Đọc: ${x.voice}`, `  Hình (${HOW[x.how]}): ${x.visual}`));
+  l.push("", "BÀI ĐĂNG", ...["title", "caption", "cover", "cta"].filter((k) => p.post[k]).map((k) => `${PART["post." + k]}: ${p.post[k]}`), "", "NGUỒN", ...p.facts.map((f) => `${f.text} (${f.url || "thông số chủ cung cấp"})`)); return l.join("\n");
+}
+// "1,2 triệu lượt xem, gấp 3 lần mức thường của kênh, 5/40 bình luận hỏi mua"
+const measured = (v) => [v.views != null && `${vn(v.views)} lượt xem`, v.age_days != null && (v.age_days < 60 ? `đăng ${v.age_days} ngày trước` : v.age_days < 700 ? `đăng ${Math.round(v.age_days / 30)} tháng trước` : `đăng ${Math.round(v.age_days / 365)} năm trước`),
+  v.lift != null ? `bằng ${vn(v.lift)} lần mức thường của kênh (${vn(v.channel_usual)}, so ${v.compared_with} video)` : "chưa so được với kênh", v.read_comments ? `${v.want_buy}/${v.read_comments} bình luận đã đọc hỏi giá hoặc chỗ mua` : "chưa đọc được bình luận"].filter(Boolean).join(", ");
+const quotes = (list) => list.map((s) => el("blockquote", {}, `"${s.quote}" `, s.url ? link(s.url, `nguồn${s.at ? ` lúc ${s.at}` : ""}`) : el("span", { className: "muted", textContent: "thông số chủ cung cấp" }), el("span", { className: "muted", textContent: s.origin === "avi" ? ", theo AVI" : "" })));
+function status(b) {
+  if (b.stage === "error") return ["Lỗi thu thập", true]; if (b.stage === "fix") return ["Kịch bản bị chặn, cần sửa", true]; if (b.stage === "stopped") return ["Chưa nên làm", false]; if (b.stage === "choose") return ["Chọn một hướng", false];
+  if (b.stage === "done") return ["Có kịch bản", false]; if (b.waiting_jobs) return [`Chrome còn ${b.waiting_jobs}/${b.jobs} trang chưa đọc`, false]; return [b.working ? "AI đang làm" : "Đang gọi AI", false];
+}
+function scriptView(b, d, go) {
+  const s = d.script, p = s.body, id = b.id + d.id, now = b.chosen === d.id, ready = s.passed, box = el("div", { className: "script" });
+  box.append(el("p", { className: "big", textContent: p.title }), el("p", { className: "muted", textContent: `Bản ${s.version}, đọc khoảng ${s.seconds} giây${s.approved ? ", đã duyệt" : s.expired ? ", đã đổi sau khi duyệt nên cần duyệt lại" : ""}` }), kv(["Mở đầu A", p.hooks[0]?.text], ["Mở đầu B", p.hooks[1]?.text]),
+    el("div", {}, ...p.scenes.map((x, i) => el("div", { className: "scene" }, el("div", {}, el("b", { textContent: `${i + 1}. ` }), x.voice), el("div", { className: "muted", textContent: `${HOW[x.how]}, ${vn(x.seconds)} giây: ${x.visual}` })))), kv(["Sản phẩm vào bài", p.mention]));
+  if (p.facts.length) box.append(fold(id + "f", `Nguồn của các sự thật (${p.facts.length})`, el("ul", {}, ...p.facts.map((f) => el("li", {}, f.text, el("div", { className: "muted", textContent: `Dùng ở ${f.used_in.map(partName).join(", ").toLowerCase()}${f.weak ? ". Chỉ là lời trong video hoặc bình luận" : ""}` }), ...quotes([f]))))));
+  box.append(fold(id + "p", "Bài đăng viết sẵn", kv(...["title", "caption", "cover", "cta"].map((k) => [PART["post." + k], p.post[k]]))));
+  if (p.scenes.some((x) => x.prompt)) box.append(fold(id + "i", "Câu lệnh tạo hình", el("ul", {}, ...p.scenes.filter((x) => x.prompt).map((x) => el("li", { textContent: `Cảnh ${p.scenes.indexOf(x) + 1}: ${x.prompt}` })))));
+  const ch = Object.entries(s.checks || {}).filter(([, v]) => v.verdict !== "ok"); if (ch.length) box.append(fold(id + "k", `Người kiểm đã sửa hoặc bác ${ch.length} chỗ`, el("ul", {}, ...ch.map(([k, v]) => el("li", {}, `${partName(k)}, ${VERDICT[v.verdict]}: ${v.reason}`, v.before ? el("div", { className: "muted", textContent: `Câu cũ: ${v.before}` }) : "")))));
+  const bar = el("div", { className: "bar" }); if (ready && !s.approved) bar.append(el("button", { className: "main", type: "button", textContent: `Duyệt bản ${s.version}`, onclick: () => go("content_approve", { direction: d.id, version: s.version }) }));
+  bar.append(copy("Chép kịch bản", () => sheet(b, d)), copy("Chép lời đọc", () => voiceOnly(p)), copy("Chép phần hình", () => prompts(p))); box.append(bar);
+  if (now && ["done", "fix"].includes(b.stage)) {
+    const f = el("form", { className: "form", onsubmit: (e) => { e.preventDefault(); go("content_edit", { changes: Object.fromEntries(new FormData(f)) }); } }, ...[...p.hooks.map((h, i) => [h.id, `Mở đầu ${"AB"[i]}`, h.text]), ...p.scenes.flatMap((x, i) => [[x.id + ".voice", `Cảnh ${i + 1}, lời đọc`, x.voice], [x.id + ".visual", `Cảnh ${i + 1}, hình`, x.visual]])].map(([n, l, v]) => el("label", { className: "muted", style: "display:block" }, l, el("textarea", { className: "wide", name: n, rows: 2, value: v }))), el("button", { textContent: "Lưu thành bản mới và kiểm lại (1 lượt AI)" })); box.append(fold(id + "e", "Tự sửa lời đọc hoặc hình", f));
+  }
+  if (ready) {
+    const n = (name, label) => el("label", {}, label, el("input", { name, type: "number", min: 0, step: "any" })), mine = b.results.filter((o) => o.direction === d.name);
+    const x = el("form", { onsubmit: (e) => { e.preventDefault(); go("content_result", { direction: d.id, ...Object.fromEntries(new FormData(x)) }); } }, el("div", { className: "bar" }, el("label", { style: "flex:1 1 220px" }, "Link bài đã đăng", el("input", { name: "url", className: "wide" })), el("label", {}, "Mở đầu đã dùng", el("select", { name: "hook" }, new Option("Không nhớ", ""), new Option("A", "h1"), new Option("B", "h2"))), n("views", "Lượt xem"), n("clicks", "Nhấp"), n("orders", "Đơn hợp lệ"), n("commission", "Hoa hồng ròng"), n("hours", "Giờ làm"), el("button", { textContent: "Ghi kết quả" })));
+    box.append(fold(id + "x", `Kết quả sau khi đăng (${mine.length})`, x, el("ul", {}, ...mine.map((o) => el("li", {}, link(o.url, o.url || "Không có link"), el("div", { className: "muted", textContent: [["lượt xem", o.views], ["nhấp", o.clicks], ["đơn", o.orders], ["hoa hồng", o.commission], ["hoa hồng mỗi giờ", o.per_hour]].filter(([, v]) => v != null).map(([k, v]) => `${vn(v)} ${k}`).join(", ") || "chưa có số" }))))));
+  }
+  return box;
+}
+function contentCard(b, d) {
+  const [text, bad] = status(b), id = b.id, go = (a, more) => act(a, { id, ...more }), card = el("section", {}, el("h2", {}, b.product, el("span", { className: "tag" + (bad ? " bad" : ""), textContent: text }))), by = Object.fromEntries(b.videos.map((v) => [v.key, v]));
+  const flow = WRITE.some(([k]) => k === b.stage) ? WRITE : STEPS, at = flow.findIndex(([k]) => k === b.stage), live = at >= 0, free = ["choose", "done", "fix"].includes(b.stage);
+  if (live) card.append(el("div", { className: "steps" }, ...flow.map(([, n], i) => el(i === at ? "b" : "span", { textContent: `${i < at ? "✓ " : ""}${n}` }))));
+  if (b.note) card.append(el("p", { className: bad ? "bad" : "muted", textContent: b.note }));
+  if (b.failed.length) card.append(el("p", { className: "muted", textContent: `Nguồn không đọc được: ${b.failed.join("; ")}` }));
+  if (b.decision === "stop") card.append(el("p", { className: "big", textContent: b.why }), kv(["Cần thêm", b.missing]));
+  b.directions.forEach((x, i) => {
+    const seen = x.videos.map((k) => by[k]).filter(Boolean), top = [...seen].sort((p, q) => (q.lift || 0) - (p.lift || 0) || (q.views || 0) - (p.views || 0))[0], box = el("div", { className: "dir" }, el("h3", {}, `${i + 1}. ${x.name}`, el("span", { className: "tag", textContent: x.level_text }), el("span", { className: "tag", textContent: EFFORT[x.effort] })), el("p", { textContent: x.angle }), ...(top ? [el("p", { className: "muted", textContent: `Video mạnh nhất: ${measured(top)}.` })] : []),
+      kv(["Vì sao có người xem", x.why_watch], ["Dựng bằng gì", x.visuals], ["Bán thế nào", x.sell], ["Coi chừng", x.risk]),
+      fold(id + x.id + "v", `Căn cứ (${seen.length} video, ${x.quotes.length} câu trích)`, el("ul", {}, ...seen.map((v) => el("li", {}, link(v.url, v.title || v.url), el("div", { className: "muted", textContent: `${measured(v)}, ${v.match_text}` })))), ...quotes(x.quotes)));
+    if (x.script) box.append(b.chosen === x.id && WRITE.some(([k]) => k === b.stage) ? el("p", { className: "muted", textContent: "AI đang làm bản mới cho hướng này." }) : scriptView(b, x, go));
+    if (free) box.append(el("div", { className: "bar" }, el("button", { type: "button", className: i || b.directions.some((y) => y.script) ? "" : "main", textContent: x.script ? "Viết lại hướng này (2 lượt AI)" : "Viết kịch bản hướng này (2 lượt AI)", onclick: () => go("content_choose", { direction: x.id }) })));
+    card.append(box);
+  });
+  if (b.rejected.length) card.append(fold(id + "n", `Đã loại ${b.rejected.length} hướng`, el("ul", {}, ...b.rejected.map((x) => el("li", {}, x.what, el("div", { className: "muted", textContent: x.why }))))));
+  if (b.videos.length) card.append(fold(id + "v", `Video đã đọc kỹ (${b.videos.length})`, el("ul", {}, ...b.videos.map((v) => el("li", {}, link(v.url, v.title || v.url), el("div", { className: "muted", textContent: `${measured(v)}. ${v.why}` }))))));
+  const bar = el("div", { className: "bar" }); if (b.need || b.working) bar.append(btn("Gọi lại AI", () => go("content_retry")));
+  if (b.waiting_jobs && live) bar.append(btn("Dùng phần đã đọc", () => go("content_force")));
+  if (!live) bar.append(btn("Tìm lại từ đầu", () => startAgain(b))); bar.append(btn(live ? "Huỷ" : "Cất đi", () => go("content_cancel"))); card.append(bar);
+  if (b.directions.length && !b.sku) { const s = el("form", { onsubmit: (e) => { e.preventDefault(); go("content_sku", Object.fromEntries(new FormData(s))); } }, el("div", { className: "bar" }, el("label", {}, "Mã hàng", el("input", { name: "sku", required: true })), el("label", {}, "Phiên bản", el("input", { name: "variant" })), el("label", { style: "flex:1 1 260px" }, "Thông số chép từ nhà bán", el("textarea", { name: "spec", className: "wide", rows: 2 })), el("button", { textContent: "Lưu mã hàng" }))); card.append(fold(id + "s", "Đã chọn được hàng để gắn link thì ghi vào đây", s)); }
+  if (["choose", "done", "stopped"].includes(b.stage)) {
+    const r = el("form", { onsubmit: (e) => { e.preventDefault(); go("content_rate", Object.fromEntries(new FormData(r))); } }, el("div", { className: "bar" }, el("label", {}, "Kết quả này", el("select", { name: "rating" }, new Option("Dùng được", "good"), new Option("Không dùng được", "bad"))), el("label", { style: "flex:1 1 240px" }, "Lý do, để lượt sau làm hợp ý hơn", el("input", { name: "note", className: "wide", value: b.rating_note })), el("button", { textContent: "Lưu đánh giá" }))); if (b.rating) r.rating.value = b.rating; card.append(fold(id + "r", b.rating ? "Đã đánh giá" : "Đánh giá", r));
+  }
+  card.append(el("p", { className: "muted", textContent: `Đã dùng ${b.ai_runs} lượt AI.` })); return card;
+}
+async function startAgain(b) { const d = await act("content_start", { product: b.product, sku: b.sku, variant: b.variant, again: true }); if (d) await later(d); }
+let drawn = "";
+function drawContent(d) {
+  const on = d.devices.some((x) => x.online), chrome = on ? "" : d.devices.length ? "Chrome chưa kết nối. Mở Chrome đã ghép và bật Tự chạy trong extension, nếu không lượt tìm sẽ nằm chờ." : "Chưa ghép Chrome nên chưa tìm được video. ";
+  if ($("ctChrome").dataset.now !== chrome + d.no_apps) { $("ctChrome").dataset.now = chrome + d.no_apps; $("ctChrome").replaceChildren(...(chrome ? [chrome] : []), ...(d.devices.length ? [] : [btn("Ghép Chrome", () => show("Tổng quan"))]), ...(d.no_apps ? [el("span", { className: "bad", style: "display:block;margin-top:8px", textContent: d.no_apps })] : [])); }
+  for (const b of d.content) if (b.need) driveContent(b.id);
+  const sig = JSON.stringify(d.content), box = $("content");
+  if (sig === drawn || (drawn && box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select"))) return;
+  drawn = sig; box.replaceChildren(...d.content.map((b) => contentCard(b, d)));
+}
+// Trang chạy bằng phiên đăng nhập của chủ nên được tạo việc cho Javis. Mức auto: AI không đăng bài, không nhắn tin được.
+const newWake = (q, minutes) => fetch("/reminders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: q.prompt, label: q.label, brain: q.brain, mode: "task", muc_quyen: q.level || "auto", ...(q.agent ? { agent: q.agent } : {}), ...(q.cron ? { cron: q.cron } : { delay_min: minutes }), allow_no_channel: true, created_by: "marketing-hub" }) }).then((r) => r.json()).catch((e) => ({ error: e.message }));
+async function later(d) { const r = await newWake(d, d.minutes); await post("content_wake", { id: d.id, wake: r.id || "", error: r.ok ? "" : `Chưa hẹn được AI: ${r.error || "không rõ lý do"}` }); }
+async function driveContent(id) {
+  const q = await post("content_drive", { id }); if (!q.go) return;
+  if (q.wake) { const f = new FormData(); f.append("id", q.wake); f.append("brain", q.brain); const r = await fetch("/reminders/run-now", { method: "POST", body: f }).then((x) => x.json()).catch(() => ({})); if (r.ok || /đang chạy|running/.test(r.error || "")) return; }
+  const r = await newWake(q, 0); await post("content_wake", { id, wake: r.id || "", error: r.ok ? "" : `Chưa gọi được AI: ${r.error || "không rõ lý do"}` });
+}
+$("ctNew").onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target, v = Object.fromEntries(new FormData(f)), d = await act("content_start", { ...v, ref_jp: f.ref_jp.checked }); if (!d) return;
+  if (d.new) { await later(d); f.reset(); load(); } else say("Sản phẩm này đã tìm trong 24 giờ, xem bên dưới. Muốn làm mới thì bấm Tìm lại từ đầu.");
+};
+
+for (const f of document.querySelectorAll("form[data-kind]")) f.onsubmit = async (e) => {
+  e.preventDefault(); const v = Object.fromEntries(new FormData(f)), n = +v.comments_per_post;
+  const made = await act("collect", { kind: f.dataset.kind, sources: v.src.split("\n").map((s) => s.trim()).filter(Boolean), platform: v.platform, rule: v.rule, read_max: +v.read_max, keep_top: +v.keep_top, min_interactions: +v.min_interactions || 0, after_ai: !!v.after_ai, video: !!v.video, comments: n > 0, comments_per_post: n || 30, days: +v.days, run_at: v.run_at, repeat_hours: +v.repeat_hours, chrome: v.chrome, instead: +f.dataset.instead || 0 }); if (!made) return;
+  f.src.value = ""; if (f.dataset.instead) { f.dataset.instead = ""; f.run_at.value = ""; f.repeat_hours.value = "0"; mark(f); } for (const j of made.jobs) if (j.needs_keywords) await askAI(j.job, "", true);      // nhờ AI chọn từ khoá luôn (1 lượt AI)
+};
+const viral = document.querySelector('form[data-kind="viral"]'), addLine = (t) => { const b = viral.src; b.value = [b.value.trim(), t].filter(Boolean).join("\n"); b.focus(); };
+$("srcSaved").onclick = () => addLine(`${viral.platform.value}: đã lưu`);
+$("srcAi").onclick = () => addLine("AI: ");
+document.querySelectorAll("form[data-kind] .chrome").forEach((s) => { s.onchange = () => drawPlatforms(DATA); });
+document.querySelectorAll("section button.who").forEach((b) => { b.onclick ||= () => act("who"); });
+$("wt").onsubmit = async (e) => { e.preventDefault(); if (await act("watch", { url: e.target.url.value.trim(), hours: +e.target.hours.value, chrome: e.target.chrome.value })) e.target.url.value = ""; };
+$("wtMe").onclick = () => act("watch", { url: "https://www.facebook.com/me", hours: +$("wt").hours.value, chrome: $("wt").chrome.value });
+const media = (text) => { const all = text.split(",").map((s) => s.trim()).filter(Boolean); return all.length === 1 && /\.mp4$/i.test(all[0]) ? { photos: [], video: all[0] } : { photos: all, video: "" }; };
+$("wr").to.onchange = (e) => { $("wl").hidden = e.target.value !== "list"; $("wp").hidden = e.target.value !== "draft" || $("wr").page_id.options.length < 2; };
+$("wr").onsubmit = async (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); const post = { message: v.message, link: v.link, schedule_at: v.schedule_at, chrome: v.chrome, photos: v.photos.split(",").map((s) => s.trim()).filter(Boolean) };
+  if (v.to === "draft") { if (v.page_id) post.page_id = v.page_id; Object.assign(post, media(v.photos)); }
+  if (v.to === "list") post.group_list = v.group_list || "(chưa chọn)"; if (v.to === "me") post.include_profile = true;
+  if (await act(v.to === "draft" ? "draft" : "group", { post })) { e.target.message.value = e.target.link.value = e.target.photos.value = ""; $("filesInfo").textContent = ""; } };
+$("mk").onclick = async () => { const d = await act("code"); if (d) { $("code").textContent = d.code; $("codeHelp").textContent = `Chỉ cần mã khi ghép Chrome ở máy khác: mở extension, nhập địa chỉ ${location.origin} và mã này. Mã dùng một lần, hết hạn sau ${d.minutes} phút.`; } };
+$("ck").onclick = () => act("check");
+$("flt").onchange = $("srt").onchange = () => load();
+$("gl").onsubmit = async (e) => { e.preventDefault(); if (await act("save_list", { name: $("gname").value, old: e.target.dataset.old || "", urls: $("gurls").value.split("\n").map((s) => s.trim()).filter(Boolean) })) { e.target.reset(); e.target.dataset.old = ""; mark(e.target); } };
+$("pf").onsubmit = async (e) => { e.preventDefault(); if (await act("profile", { page_id: $("ppid").value.trim(), profile: { voice: $("pvoice").value, agent: $("pagent").value.trim(), knowledge: $("pknow").value.trim(), hour_from: +$("pa").value, hour_to: +$("pb").value } })) e.target.reset(); };
+$("st").onsubmit = (e) => { e.preventDefault(); act("settings", { daily: +$("sd").value, daily_posts: +$("sp").value, daily_replies: +$("srp").value, daily_friends: +$("sfr").value, daily_reacts: +$("src").value, auto_watch: $("saw").checked, hour_from: +$("sa").value, hour_to: +$("sb").value, mirror: $("sm").value, research_dir: $("srd").value, avi: $("savi").checked, repo: $("sr").value }); };
+
+// Cập nhật: tải gói từ kho GitHub của chủ, đối chiếu mã SHA-256 rồi giao cho trình cài plugin của Javis soi và cài.
+const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const raw = (path) => fetch(`https://raw.githubusercontent.com/${DATA.settings.repo}/main/dist/${path}`, { cache: "no-store", credentials: "omit" });
+let next = null, staged = null;      // next: bản thấy trên GitHub. staged: tệp Javis đã soi xong, chờ bấm cài
+const javis = async (url, init) => { const r = await fetch(url, { method: "POST", ...init }); const d = await r.json().catch(() => ({})); if (!r.ok || !d.ok) throw new Error(r.status === 401 ? "cần đặt mật khẩu và đăng nhập Javis thì mới cài được từ đây" : d.error || `Javis trả mã ${r.status}`); return d; };
+async function inspect(file, want) {
+  const fd = new FormData(); fd.append("file", file); const i = await javis("/plugins/inspect", { body: fd });
+  if (want && i.sha256 !== want.sha256) throw new Error("mã kiểm tra của gói không khớp. Nếu vừa đẩy bản mới lên GitHub thì đợi 5 phút rồi thử lại");
+  if (i.kind !== "plugin" || i.slug !== "marketing-hub" || (want && i.version !== want.version)) throw new Error("tệp này không phải Marketing Hub" + (want ? " bản " + want.version : "")); return i;
+}
+const offer = (text, button) => { $("upInfo").textContent = text; $("upGo").textContent = button; $("upGo").hidden = false; };
+const fresh = () => { $("upGo").hidden = true; $("upNotes").replaceChildren(); next = staged = null; };
+$("upFile").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return; fresh(); $("upInfo").textContent = `Đang xem ${f.name}…`;
+  try {
+    const i = staged = await inspect(f), now = DATA.version;
+    if (newer(i.version, now)) offer(`Tệp là bản ${i.version}, đang dùng ${now}. Dữ liệu và lời dặn giữ nguyên.`, `Cài bản ${i.version}`);
+    else if (newer(now, i.version)) offer(`Tệp là bản ${i.version}, cũ hơn bản đang dùng ${now}. Dữ liệu giữ nguyên.`, `Lùi về bản ${i.version}`);
+    else offer(`Tệp cùng số phiên bản với bản đang dùng (${now}).`, "Cài lại từ tệp này");
+  } catch (x) { $("upInfo").textContent = `Chưa đọc được tệp: ${x.message}.`; }
+};
+$("upCheck").onclick = async () => {
+  fresh(); $("upInfo").textContent = "Đang kiểm tra…";
+  try {
+    const r = await raw("version.json"); if (!r.ok) throw new Error(r.status === 404 ? "không thấy bản nào trong kho. Kho phải để công khai" : `GitHub trả mã ${r.status}`);
+    const v = await r.json(); if (!/^\d+\.\d+\.\d+$/.test(v.version) || !/^[0-9a-f]{64}$/.test(v.sha256)) throw new Error("tệp version.json trong kho không hợp lệ");
+    if (!newer(v.version, DATA.version)) { $("upInfo").textContent = `Đang dùng bản mới nhất (${DATA.version}).`; return; }
+    next = v; offer(`Có bản ${v.version}, đang dùng ${DATA.version}.`, `Cài bản ${v.version}`);
+    $("upNotes").replaceChildren(el("ul", {}, ...(v.changes || []).map((c) => el("li", { textContent: c }))));
+  } catch (e) { $("upInfo").textContent = `Chưa kiểm tra được: ${e.message}.`; }
+};
+$("upGo").onclick = async () => {
+  $("upGo").disabled = true; $("upInfo").textContent = "Đang cài…";
+  try {
+    if (!staged) { const r = await raw("marketing-hub.zip"); if (!r.ok) throw new Error(`GitHub trả mã ${r.status}`); staged = await inspect(new File([await r.blob()], "marketing-hub.zip", { type: "application/zip" }), next); }
+    await javis("/plugins/install", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staging_id: staged.staging_id, consent_sha256: staged.sha256, replace: true }) });
+    clearInterval(timer); $("upGo").hidden = $("upCheck").hidden = $("upPick").hidden = true; $("upOn").hidden = false;
+    $("upInfo").textContent = `Đã cài bản ${staged.version}. Còn một bước: Javis luôn tắt plugin sau khi đổi mã, bấm nút dưới rồi bật lại Marketing Hub.`;
+  } catch (e) { $("upInfo").textContent = `Chưa cài được: ${e.message}.`; }
+  $("upGo").disabled = false;
+};
+// ---- Bắt đầu, việc chờ, nick, làm lần lượt
+const KIND = { post: "Đăng bài", reply: "Trả lời bình luận", comment: "Bình luận vào bài", react: "Thả cảm xúc", friend: "Kết bạn" }, CAP = { daily_posts: "bài và bình luận", daily_replies: "câu trả lời", daily_friends: "kết bạn", daily_reacts: "cảm xúc" }, LIMIT = { post: "daily_posts", comment: "daily_posts", reply: "daily_replies", friend: "daily_friends", react: "daily_reacts" };
+const BRAINS = [], AGENTS = [], sigs = {};
+fetch("/brains").then((r) => r.json()).then((d) => { BRAINS.push(...(d.brains || []).map((b) => [b.label || b.name, b.path])); load(); }).catch(() => {});
+const agentsOf = (brain) => fetch(`/agents?prompt=0&brain=${encodeURIComponent(brain || "brain")}`).then((r) => r.json()).then((d) => { AGENTS.splice(0, AGENTS.length, ...(d.agents || []).map((a) => [a.name || a.slug, a.slug])); $("agents").replaceChildren(...AGENTS.map(([n, s]) => new Option(n, s))); }).catch(() => {});
+// Vẽ lại một khối chỉ khi dữ liệu đổi, và không vẽ đè lên chỗ đang gõ dở.
+function draw(id, data, make) {
+  const sig = JSON.stringify(data), box = $(id); if (sigs[id] === sig || (sigs[id] && (box.querySelector(".dirty") || (box.contains(document.activeElement) && document.activeElement.matches("input, textarea, select"))))) return;
+  sigs[id] = sig; box.replaceChildren(...make());
+}
+const editing = new Set();
+function toggle(key, box) { if ($(box).querySelector(".dirty") && !confirm("Bỏ phần đang sửa dở?")) return; const open = editing.has(key); editing.clear(); if (!open) editing.add(key); sigs[box] = ""; load(); }
+function editor(key, box, save, ...fields) {
+  const f = el("form", { className: "form edit", oninput: () => f.classList.add("dirty"), onsubmit: async (e) => { e.preventDefault(); if (await save(Object.fromEntries(new FormData(f)))) { f.classList.remove("dirty"); editing.delete(key); sigs[box] = ""; load(); } } }, ...fields, el("div", { className: "bar" }, el("button", { className: "main", textContent: "Lưu" }), btn("Thôi", () => toggle(key, box)))); return f;
+}
+const area = (name, value, label, rows = 4) => { const t = el("textarea", { className: "wide", name, rows, value }); t.setAttribute("aria-label", label); return t; };
+// Một bài nháp hoặc một việc đang chờ, sửa được ngay tại dòng của nó.
+function post_(title, sub, box, x, ...acts) {
+  const key = x && (x.draft ? `${box}d${x.draft}` : `${box}t${x.id}`), r = row(title, sub, x && btn(editing.has(key) ? "Đóng" : "Sửa", () => toggle(key, box)), ...acts); if (!x || !editing.has(key)) return r;
+  const whole = x.draft || x.kind === "post", id = x.draft ? { draft: x.draft } : { task: x.id };
+  const save = (v) => act("edit", { post: !whole ? { ...id, message: v.message } : { ...id, message: v.message, link: v.link, schedule_at: v.schedule_at, same: !!v.same, ...(x.draft ? media(v.photos) : { photos: v.photos.split(",").map((s) => s.trim()).filter(Boolean) }) } });
+  r.append(editor(key, box, save, ...(x.quote && x.kind === "reply" ? [el("blockquote", { textContent: x.quote })] : []), area("message", x.message, "Nội dung"), ...(whole ? [el("input", { className: "wide", name: "link", value: x.link || "", placeholder: "Link đính kèm", ariaLabel: "Link" }), el("input", { className: "wide", name: "photos", value: x.photos.join(", "), placeholder: "Ảnh hoặc video trong Brain, cách nhau bằng dấu phẩy", ariaLabel: "Ảnh" }), el("div", { className: "bar" }, el("label", {}, "Hẹn giờ, để trống là không hẹn", el("input", { type: "datetime-local", name: "schedule_at", value: x.due_at })))] : []),
+    ...(x.same > 1 ? [el("label", { className: "muted", style: "display:block" }, el("input", { type: "checkbox", name: "same", checked: true }), ` Sửa luôn ${x.same - 1} nhóm khác đang chờ cùng bài này`)] : []))); return r;
+}
+const place = (url) => { if (/\/me$/.test(url)) return "Trang cá nhân"; for (const g of Object.values(DATA.my_groups)) { const hit = g.list.find((x) => x.url === url.replace(/\/$/, "").replace("//facebook", "//www.facebook")); if (hit) return hit.name; } return url; };
+const pick = (name, value, none, list) => { const s = el("select", { name }, new Option(none, ""), ...list.map(([n, v]) => new Option(n, v))); if (value && !list.some(([, v]) => v === value)) s.append(new Option(value.split("/").pop(), value)); s.value = value || ""; return s; };
+async function askHub(what, id) { const q = await act("ask", { what, id }); if (!q) return; const r = await newWake(q, 0); say(r.ok ? q.warn || "" : `Chưa gọi được AI: ${r.error || "không rõ lý do"}`); if (r.ok && !q.warn) { say("Đã gọi AI, kết quả hiện ở đây sau một hai phút."); $("msg").className = "muted"; setTimeout(() => { say(""); $("msg").className = "bad"; }, 8000); } return r.ok; }
+async function publish(x) {
+  const pg = JSON.parse(x.page || "{}"), name = DATA.fanpages?.pages.find((p) => p.id === pg.page_id)?.name || pg.page || (DATA.fanpages?.pages.length === 1 ? DATA.fanpages.pages[0].name : "Trang đang nối");
+  if (confirm(`Đăng lên ${name}${x.schedule_at ? `, hẹn ${x.schedule_at.replace("T", " ")}` : " ngay bây giờ"}?\n\n${x.message.slice(0, 600)}`)) askHub("publish", x.id);
+}
+function device(d, x) {
+  const n = x.nick, f = el("form", { oninput: () => f.classList.add("dirty"), onsubmit: async (e) => { e.preventDefault(); if (await act("nick", { name: x.name, ...Object.fromEntries(new FormData(f)) })) { f.classList.remove("dirty"); opened.delete("nick" + x.id); sigs.devices = ""; load(); } } },
+    el("div", { className: "bar" }, el("label", {}, "Dùng Chrome này để", (() => { const s = el("select", { name: "role" }, ...Object.entries(ROLE).map(([v, t]) => new Option(t, v))); s.value = n.role; return s; })()), el("label", {}, "Loại nick", (() => { const s = el("select", { name: "type" }, new Option("Đang dùng đều", "normal"), new Option("Mới lập, tăng dần 14 ngày", "new"), new Option("Lâu không dùng, tăng dần 10 ngày", "sleep")); s.value = n.type; return s; })()), el("label", {}, "Brain", pick("brain", n.brain, "Theo cài đặt chung", BRAINS)), el("label", {}, "Trợ lý", pick("agent", n.agent, "Javis", AGENTS)), el("label", { style: "flex:1 1 220px" }, "Tài liệu phải đọc trước khi trả lời", el("input", { name: "knowledge", className: "wide", value: n.knowledge, placeholder: "wiki/bang-gia.md" }))),
+    el("label", { className: "muted", style: "display:block;margin-top:10px" }, "Giọng của nick", el("textarea", { name: "voice", className: "wide", rows: 2, value: n.voice })), el("div", { className: "bar" }, el("button", { className: "main", textContent: "Lưu nick này" })));
+  const nicks = Object.entries(d.login[x.name] || {}).map(([p, v]) => `${NAME[p] || p}: ${v.in === false ? "chưa đăng nhập" : v.name || (v.in ? "đã đăng nhập" : v.ok ? "đọc được" : "chưa rõ")}`).join(", ");
+  const r = row(el("b", { textContent: x.name }), x.online ? "đang kết nối" : `lần cuối ${x.seen}`, btn("Đổi tên", () => { const v = prompt("Tên mới cho Chrome này", x.name); if (v) act("rename", { id: x.id, name: v }); }), btn("Gỡ", () => act("revoke", { id: x.id })));
+  r.firstChild.append(...[n.role && `${ROLE[n.role]}: không nhận việc ${n.role === "read" ? "đăng, bình luận, kết bạn" : "cào bài"}, trừ khi bạn chọn đích danh Chrome này`, x.ext !== d.extension && `Extension đang là bản ${x.ext || "trước 1.9"}, cần cập nhật lên ${d.extension}`, nicks, `Hôm nay còn: ${Object.entries(x.today).map(([k, [left, cap]]) => `${left}/${cap} ${CAP[k]}`).join(", ")}${x.share < 100 ? `. Đang tăng dần, hôm nay dùng ${x.share}% hạn mức` : ""}`].filter(Boolean).map((t) => el("div", { className: "muted", textContent: t })), fold("nick" + x.id, "Dùng để làm gì, loại nick, Brain, trợ lý, giọng", f));
+  return r;
+}
+function step(n, ok, title, ...body) { return el("div", { className: "step" + (ok ? " xong" : "") }, el("b", { textContent: ok ? "✓" : n }), el("div", {}, el("div", { textContent: title }), ...body)); }
+const shot = (name, alt) => el("img", { src: `/ext/marketing-hub/hinh/${name}.png`, alt, loading: "lazy" });
+function drawHub(d) {
+  drawExt(); if (DATA.brain_path !== drawHub.brain) { drawHub.brain = DATA.brain_path; agentsOf(DATA.brain_path); }
+  if (!d.fanpages && !drawHub.asked) { drawHub.asked = true; post("fanpages").then(() => load()); }
+  // ---- các bước bắt đầu
+  const nick = Object.values(d.login).some((v) => Object.values(v).some((p) => p.in != null)), pages = d.fanpages?.pages || [], must = [d.devices.length > 0, !!d.brain, nick, !d.no_apps], left = must.filter((x) => !x).length;
+  $("startTitle").textContent = left ? `Bắt đầu: xong ${must.length - left}/${must.length} bước` : "Đã sẵn sàng";
+  draw("start", [must, pages, d.drive.ready, d.brain_path, BRAINS, d.fanpages?.error, d.accounts > 0], () => {
+    const install = el("ol", {}, el("li", {}, el("a", { className: "btn", href: "/ext/marketing-hub/extension.zip", textContent: "Tải extension" }), " rồi bấm đúp tệp vừa tải để giải nén. Giữ lại thư mục marketing-hub-extension."), el("li", {}, "Mở tab mới, dán ", el("b", { textContent: "chrome://extensions" }), " vào thanh địa chỉ. ", copy("Chép địa chỉ", () => "chrome://extensions")),
+      el("li", {}, "Bật Chế độ dành cho nhà phát triển ở góc trên bên phải, rồi bấm Tải tiện ích đã giải nén và chọn thư mục vừa giải nén.", shot("cai-1", "Trang tiện ích của Chrome, khoanh công tắc Chế độ dành cho nhà phát triển và nút Tải tiện ích đã giải nén")),
+      el("li", {}, "Quay lại đúng trang này, bấm biểu tượng Marketing Hub trên thanh Chrome (nằm trong hình mảnh ghép), rồi bấm Ghép với Javis đang mở.", shot("cai-2", "Cửa sổ nhỏ của extension với nút Ghép với Javis đang mở")));
+    const all = [step(1, must[0], must[0] ? "Đã ghép Chrome" : "Ghép Chrome, làm một lần, khoảng 2 phút", must[0] ? fold("again", "Ghép thêm Chrome khác hoặc cài lại", install) : install),
+      step(2, must[1], "Chọn Brain để lưu bài, ảnh và insight", el("div", { className: "bar" }, Object.assign(pick("brain", d.brain_path, "Chọn Brain", BRAINS), { onchange: (e) => e.target.value && (e.target.blur(), act("brain", { brain: e.target.value })) }))),
+      step(3, must[2], must[2] ? "Đã xem Chrome đang đăng nhập nick nào" : "Xem Chrome đang đăng nhập nick nào", el("div", { className: "bar" }, Object.assign(btn(d.accounts ? "Đang xem" : "Xem nick", () => act("who")), { disabled: !d.devices.length || d.accounts > 0 }))),
+      step(4, must[3], must[3] ? "AI chạy nền dùng được plugin này" : d.no_apps),
+      step("+", pages.length > 0, pages.length ? `Đã nối Trang: ${pages.map((p) => p.name).join(", ")}` : "Có Fanpage thì nối Facebook ở trang Ứng dụng của Javis. Chỉ đăng nhóm và trang cá nhân thì bỏ qua bước này", ...(d.fanpages?.error && !pages.length ? [el("div", { className: "muted", textContent: d.fanpages.error })] : []), btn("Kiểm tra lại", () => act("fanpages"))),
+      step("+", d.drive.ready, d.drive.ready ? "Đã nối Google Drive" : "Muốn bài lên Google Drive cho cả đội xem thì nối Google Workspace ở trang Ứng dụng của Javis")];
+    return left ? all : [fold("start", "Xem lại các bước, đổi Brain, ghép thêm Chrome", ...all)];
+  });
+  // ---- đang chờ bạn
+  const due = d.tasks.filter((t) => !t.due), sug = d.inbox.filter((m) => m.status === "suggested").length, fresh = d.inbox.filter((m) => m.status === "new").length, ok = d.inbox.filter((m) => m.status === "approved" && !m.comment_id.startsWith("link:")).length, drafts = d.drafts.filter((x) => x.status === "draft").length, leads = d.leads.filter((i) => i.lead_status !== "contacted").length;
+  badge("Làm lần lượt", d.tasks.length); badge("Bình luận", sug + fresh); badge("Khách tiềm năng", leads); badge("Đăng bài", drafts);
+  const go = (tab) => btn("Mở", () => show(tab));
+  fill("todo", [due.length && row(`${due.length} việc làm lần lượt`, Object.keys(KIND).map((k) => [KIND[k], due.filter((t) => t.kind === k).length]).filter(([, n]) => n).map(([k, n]) => `${k.toLowerCase()} ${n}`).join(", "), btn("Bắt đầu", () => begin()), go("Làm lần lượt")), sug && row(`${sug} câu trả lời AI đã soạn, chờ duyệt`, "", go("Bình luận")), fresh && row(`${fresh} bình luận mới chưa có câu trả lời`, "", go("Bình luận")), ok && row(`${ok} câu đã duyệt, chưa gửi`, "", go("Bình luận")), drafts && row(`${drafts} bài nháp Fanpage`, "", go("Đăng bài")), leads && row(`${leads} khách tiềm năng chưa liên hệ`, "", go("Khách tiềm năng"))].filter(Boolean), "Không có gì chờ bạn.");
+  // ---- làm lần lượt
+  const by = (k) => d.tasks.filter((t) => t.kind === k), able = (k) => Math.max(0, ...(d.devices.length ? d.devices.map((x) => x.today[LIMIT[k]][0]) : [0]));
+  fill("kinds", Object.keys(KIND).filter((k) => by(k).length).map((k) => { const n = by(k), now = n.filter((t) => !t.due).length; return row(`${KIND[k]}: ${n.length}`, `hôm nay còn làm được ${able(k)}${n.length - now ? `, ${n.length - now} việc hẹn giờ sau` : ""}`, now > 0 && btn("Bắt đầu", () => begin([k]))); }), "Chưa có việc nào. Việc vào đây khi bạn đăng bài vào nhóm, duyệt câu trả lời ở bài cá nhân, xếp kết bạn hoặc thả cảm xúc.");
+  if (due.length > 0 && new Set(due.map((t) => t.kind)).size > 1) $("kinds").prepend(el("div", { className: "bar", style: "margin-bottom:12px" }, el("button", { className: "main", type: "button", textContent: `Bắt đầu tất cả (${due.length})`, onclick: () => begin() })));
+  draw("tasks", d.tasks, () => d.tasks.length ? [fold("tasks", "Xem từng việc", ...d.tasks.map((t) => post_(`${KIND[t.kind]}${t.who ? ` ${t.who}` : ""}: ${t.message || place(t.group_url)}`, [place(t.group_url), t.due && `từ ${t.due}`, t.chrome].filter(Boolean).join(", "), "tasks", ["post", "comment", "reply"].includes(t.kind) && t, btn("Huỷ", () => act("cancel_group", { id: t.id })))))] : []);
+  // ---- kết bạn
+  $("friendLeft").textContent = `Hôm nay còn ${able("friend")} lời mời.`;
+  draw("people", d.people, () => d.people.length ? [el("div", { className: "pick" }, ...d.people.map((p) => el("label", {}, el("input", { type: "checkbox", value: p.url }), el("span", {}, link(p.url, p.who || p.url), el("span", { className: "muted", textContent: ` ${p.n ? `${p.n} bình luận. ` : ""}${p.said}` })))))] : [el("p", { className: "muted", textContent: "Chưa có ai. Theo dõi bình luận ở trang cá nhân hoặc bài nhóm thì người bình luận hiện ở đây." })]);
+  $("addFriends").hidden = !d.people.length;
+  // ---- bình luận, tự trả lời
+  $("cmSend").hidden = !ok; $("cmSend").textContent = `Gửi ${ok} câu đã duyệt lên Trang (1 lượt AI)`; const rep = by("reply").length; $("cmDo").hidden = !rep; $("cmDo").textContent = `Trả lời lần lượt ${rep} câu`; $("cmAll").hidden = !sug; $("cmNow").hidden = !pages.length;
+  const a = d.auto_reply; $("autoNow").textContent = a ? `Đang bật, ${a.hours} giờ một vòng.` : pages.length ? "Đang tắt." : "Cần nối Fanpage trước."; $("autoBtn").textContent = a ? "Tắt tự trả lời" : "Bật tự trả lời"; $("autoBtn").disabled = !a && !pages.length; $("autoH").disabled = !!a;
+  $("pages").replaceChildren(...pages.map((p) => new Option(p.name, p.id))); const sel = $("wr").page_id, now = sel.value; if (sel.options.length !== pages.length) { sel.replaceChildren(...pages.map((p) => new Option(p.name, p.id))); if (now) sel.value = now; $("wr").to.onchange({ target: $("wr").to }); }
+  // ---- nhóm của nick, bài đã đăng
+  const mine = Object.entries(d.my_groups).flatMap(([c, g]) => g.list.map((x) => ({ ...x, c }))); $("groupPick").hidden = !mine.length;
+  draw("groupPick", mine, () => mine.map((g) => el("label", {}, el("input", { type: "checkbox", onchange: (e) => { const t = $("gurls"), l = t.value.split("\n").map((s) => s.trim()).filter((s) => s && s !== g.url); t.value = [...l, ...(e.target.checked ? [g.url] : [])].join("\n"); } }), el("span", {}, g.name, el("span", { className: "muted", textContent: Object.keys(d.my_groups).length > 1 ? ` ${g.c}` : "" })))));
+  fill("donePosts", d.done_posts.map((p) => row(p.post_url ? link(p.post_url, p.message) : p.message, `${place(p.group_url)}, ${p.done}. ${p.status === "rejected" ? "Nhóm từ chối" : p.likes != null || p.comments != null ? nums({ ...p, views: null }) : p.ref === "cho-duyet" ? "Chờ quản trị nhóm duyệt" : p.post_url ? "Chưa đọc tương tác" : "Không lấy được link bài nên chưa theo dõi được"}`)), "Chưa đăng bài nào.");
+}
+function drawEdit(d) {
+  draw("rules", d.rules, () => d.rules.map((u) => { const key = "rule" + u.key, r = row(u.name, "", btn(editing.has(key) ? "Đóng" : u.text ? "Sửa" : "Dặn thêm", () => toggle(key, "rules")), u.older > 0 && btn("Lấy lại bản trước", () => act("rule", { key: u.key, undo: true })));
+    Object.assign(r.querySelector(".muted"), u.text ? { className: "said", textContent: u.text } : { textContent: u.hint }); if (editing.has(key)) r.append(editor(key, "rules", (v) => act("rule", { key: u.key, text: v.text }), ...(u.text ? [el("div", { className: "muted", textContent: u.hint })] : []), area("text", u.text, u.name, 5))); return r; }));
+  draw("notes", d.notes, () => d.notes.length ? d.notes.map((n, i) => row(el("span", { className: "said", textContent: `${i + 1}. ${n.text}` }), `Tab ${n.tab}, ${n.at}`, btn("Xoá", () => act("note_drop", { id: n.id })))) : [el("p", { className: "muted", textContent: "Chưa ghi chỗ nào." })]);
+  $("noteBar").hidden = !d.notes.length; badge("Chỉnh sửa", d.notes.length); $("upCheck").hidden = !d.settings.repo || !$("upOn").hidden;
+  if (!$("upNotes").children.length && d.changes.length) $("upNotes").replaceChildren(fold("moi", `Bản ${d.version} có gì mới`, el("ul", {}, ...d.changes.map((c) => el("li", { textContent: c })))));
+}
+$("nt").ontoggle = () => $("nt").open && $("ntf").scrollIntoView({ block: "nearest" });
+$("ntf").onsubmit = async (e) => { e.preventDefault(); const f = e.target; if (await act("note", { tab: TAB, text: f.text.value })) { f.reset(); $("nt").open = false; } };
+$("noteCopy").onclick = async (e) => { const b = e.target, text = [`Marketing Hub ${DATA.version}, extension ${EXT?.version || DATA.extension}. Cần sửa:`, ...DATA.notes.map((n, i) => `${i + 1}. [Tab ${n.tab}${n.version === DATA.version ? "" : `, ghi ở bản ${n.version}`}] ${n.text}`)].join("\n"); try { await navigator.clipboard.writeText(text); b.textContent = "Đã chép"; setTimeout(() => { b.textContent = "Chép tất cả để gửi"; }, 2500); } catch { say("Trình duyệt chặn chép tự động"); } };
+$("noteClear").onclick = () => confirm(`Xoá ${DATA.notes.length} ghi chú?`) && act("note_drop");
+$("askLeads").onclick = () => askHub("leads"); $("cmDraft").onclick = () => askHub("replies"); $("cmSend").onclick = () => askHub("send"); $("cmDo").onclick = () => begin(["reply"]);
+$("cmNow").onclick = () => act("comments_now"); $("rpNow").onclick = () => act("report");
+$("cmAll").onclick = async () => { const n = DATA.inbox.filter((m) => m.status === "suggested").length; if (!confirm(`Duyệt ${n} câu trả lời đã soạn? Câu trên Trang vẫn chờ bạn bấm gửi, câu ở bài cá nhân và nhóm vào hàng Làm lần lượt.`)) return; const r = await act("approve_all"); if (r?.manual) say(`${r.manual} câu không ở Facebook: chép và tự gửi.`); };
+$("addFriends").onclick = async () => { const on = [...$("people").querySelectorAll("input:checked")].map((i) => i.value); if (!on.length) return say("Chọn ít nhất một người."); $("people").querySelectorAll("input").forEach((i) => { i.checked = false; i.blur(); }); const names = Object.fromEntries(DATA.people.map((p) => [p.url, p.who])); if (await act("friend", { post: { urls: on, names } })) show("Làm lần lượt"); };
+$("eg").onsubmit = async (e) => { e.preventDefault(); const f = e.target, r = await act("engage", { lines: f.lines.value, like: f.like.checked, chrome: f.chrome.value }); if (!r) return; if (r.bad.length) say(`Đã xếp ${r.added} việc. Chưa xếp được: ${r.bad.join("; ")}`); else f.lines.value = ""; };
+$("myGroups").onclick = () => act("groups_mine");
+$("pickPost").onclick = async () => { const r = await act("page_posts", { page_id: $("wr").page_id.value }); if (!r) return; const box = $("pagePosts"); box.hidden = false; box.replaceChildren(...(r.posts.length ? r.posts.map((p) => row(p.text || p.url, (p.at || "").slice(0, 10), btn("Chia sẻ bài này", () => { const f = $("wr"); f.link.value = p.url; f.to.value = "list"; f.to.onchange({ target: f.to }); box.hidden = true; f.message.focus(); }))) : [el("p", { className: "muted", textContent: "Trang chưa có bài nào." })])); };
+$("files").onchange = async (e) => {
+  const got = [], files = [...e.target.files]; e.target.value = "";
+  for (const f of files) { $("filesInfo").textContent = `Đang chép ${f.name}`; const r = await fetch("/ext/marketing-hub/upload", { method: "POST", headers: { "X-Name": encodeURIComponent(f.name) }, body: f }), d = await r.json().catch(() => ({})); if (!r.ok) { say(`${f.name}: ${d.error || "không chép được"}`); continue; } got.push(d.path); }
+  const box = $("wr").photos; box.value = [...box.value.split(",").map((s) => s.trim()).filter(Boolean), ...got].join(", "); $("filesInfo").textContent = got.length ? `Đã thêm ${got.length} tệp vào Brain` : "";
+};
+$("autoBtn").onclick = async () => {
+  if (DATA.auto_reply) { const r = await act("auto_reply", { on: false }); for (const id of r?.remove || []) { const f = new FormData(); f.append("id", id); f.append("brain", r.brain); await fetch("/reminders/delete", { method: "POST", body: f }); } return; }
+  const hours = +$("autoH").value; if (!confirm("Bật tự trả lời?\n\nAI sẽ tự gửi câu trả lời công khai lên Trang của bạn mà không hỏi lại, với các câu nó chắc chắn đúng tài liệu. Hãy đặt giọng và tài liệu ở phần Cách trả lời theo từng Trang trước.")) return;
+  const q = await act("auto_reply", { on: true, hours }); if (!q) return; const ids = [];
+  for (const j of q.jobs) { const r = await newWake(j, 0); if (r.ok) ids.push(r.id); else { say(`Chưa bật được: ${r.error || "không rõ lý do"}`); for (const id of ids) { const f = new FormData(); f.append("id", id); f.append("brain", j.brain); await fetch("/reminders/delete", { method: "POST", body: f }); } return; } }
+  await act("auto_reply", { on: true, hours, ids });
+};
+tell("hello"); setInterval(() => document.hidden || tell("hello"), 5000);
+load().then(() => { if (!want && !DATA?.devices.length) show("Tổng quan"); }); const timer = setInterval(() => document.hidden || load(), 10000);
+</script>
+</html>
