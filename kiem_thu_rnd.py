@@ -341,7 +341,8 @@ async def main(temp):
     same, isnew = c.start(dict(product="bình nước", sku="BN", variant="đỏ", spec="nhựa"), "/tmp/mock1")
     assert not isnew and same["id"] == rid
     changed, created = c.start(dict(product="bình nước", sku="BN", variant="đỏ", spec="kim loại"), "/tmp/mock1")
-    assert created and not c.lessons(changed)
+    # Từ 1.16.0: khác thông số vẫn đọc được bài học, nhưng phải có nhãn.
+    assert created and [x.startswith("[Cùng sản phẩm, khác mã hoặc thông số] ") for x in c.lessons(changed)] == [True]
     for val in (dict(version=2), dict(hook="h2"), dict(published=1600000000)):
         try:
             c.act(c.get(rid), "content_bind", {**more, **val})

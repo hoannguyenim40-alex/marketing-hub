@@ -14,6 +14,7 @@ Dành cho người hoặc AI sửa mã. Người dùng thì xem mục Chỉnh s�
 | Một thao tác của nút trên trang | `plugin.py`, hàm `page_action` |
 | Công cụ Javis gọi trong chat | `plugin.py`, các hàm `t_...` và chỗ `register_tool` |
 | Hạn mức mỗi ngày, mức tăng dần của nick mới | `store.py`, `DEFAULTS` và `RAMP` |
+| Bài học AI đọc lại, nhắc bài tới kỳ đo, số lấy lại từ bài đã đăng | `content.py`, các hàm `lessons`, `due`, `posts`; mục Đang chờ bạn ở `page.html`, chỗ `fill("todo"` |
 | Cách tính điểm | `store.py`, hàm `score_of` |
 | Nền tảng đổi giao diện, đọc bài bị hỏng | `extension/collector.js`, phần `READERS` |
 | Điền sẵn bài, khoanh nút khi làm lần lượt | `extension/assist.js` |

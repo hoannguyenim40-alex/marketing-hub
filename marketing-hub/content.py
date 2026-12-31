@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS content_evidence(
 CREATE TABLE IF NOT EXISTS content_results(
   id INTEGER PRIMARY KEY, run TEXT, version INTEGER, direction TEXT, hook TEXT, url TEXT, noted REAL, views INTEGER, clicks INTEGER,
   orders INTEGER, commission REAL, hours REAL);
+CREATE TABLE IF NOT EXISTS content_asks(run TEXT PRIMARY KEY, question TEXT);
 """
 MAX_DEEP = 8
 LEASE_S = 1800
@@ -305,6 +306,7 @@ class Content:
     def _open(self,a,brain,product,sku):
         variant, jp = _line(a.get("variant"),120), int(bool(a.get("ref_jp")))
         spec = str(a.get("spec") or "").strip()[:3000]
+        ask = _line(store_mod.redact(str(a.get("question") or ""), 200), 200)
         if not spec and sku:
             old = self.st.one("SELECT e.text FROM content_evidence e JOIN content_runs r ON r.id=e.run WHERE e.kind='spec' AND r.sku=? AND r.variant=? AND r.brain=? AND r.product=? ORDER BY e.id DESC LIMIT 1", (sku,variant,brain,product))
             spec = old["text"] if old else ""
@@ -313,12 +315,14 @@ class Content:
             for r in rows:
                 if _plain(r["product"]) == _plain(product):
                     prev = self.st.one("SELECT text FROM content_evidence WHERE run=? AND kind='spec' ORDER BY id DESC LIMIT 1",(r["id"],))
-                    if (prev or {}).get("text","") == spec:
+                    if (prev or {}).get("text","") == spec and _plain(self.question(r["id"])) == _plain(ask):
                         return r,False
         rid = "nd-" + secrets.token_hex(4)
         self.st.run("INSERT INTO content_runs(id,product,sku,variant,ref_jp,stage,created,brain) VALUES(?,?,?,?,?,'search',?,?)",
                     (rid, product, sku, _line(a.get("variant"), 120), 1 if a.get("ref_jp") else 0, time.time(), str(brain or "")))
         self.add_evidence(rid, "owner", "spec", "", "", "exact", spec)
+        if ask:
+            self.st.run("INSERT INTO content_asks VALUES(?,?)", (rid, ask))
         # Năm góc mà video thuyết minh hay sống được: nhu cầu chung, sự thật, cách chọn, cách hoạt động, mẹo dùng.
         self.search(rid, product, [("tiktok", product), ("tiktok", f"sự thật về {product}"), ("youtube", f"{product} nên mua loại nào"),
                                    ("youtube", f"{product} sai lầm khi dùng"), ("youtube", f"{product} hoạt động như thế nào")])
@@ -596,33 +600,66 @@ class Content:
                  "approved": b["approved_sha"] == self.seal(r, b), "expired": bool(b["approved_sha"]) and b["approved_sha"] != self.seal(r, b),
                  "seconds": round(sum(x["seconds"] for x in b["body"]["scenes"]) + max(seconds(h["text"]) for h in b["body"]["hooks"]))} if b else None
             out["directions"].append({**d, "level_text": LEVEL[d["level"]], "script": s})
+        out["question"], out["lessons"] = self.question(r["id"]), self.lessons(r)
         out["bindings"]=self.st.rows("SELECT url,version,direction,hook,published FROM published_posts WHERE run=? ORDER BY published DESC LIMIT 50",(r["id"],))
         out["versions"] = self.st.rows("SELECT version,direction FROM content_scripts WHERE run=? AND passed=1 ORDER BY version DESC",(r["id"],))
         out["results"] = [{**x, "per_hour": round((x["commission"]-(x["cost"] or 0)) / x["hours"]) if x["commission"] is not None and x["hours"] else None}
                           for x in self.st.rows("SELECT x.*,w.period,w.cost,w.confirmed FROM content_results x LEFT JOIN result_windows w ON w.result=x.id WHERE x.run=? ORDER BY x.id DESC", (r["id"],))]
         return out
 
-    def lessons(self,r):
-        """Only completed measurements from this context, one latest reading per post."""
-        params=(r["brain"],r["product"],r["sku"],r["variant"],r["ref_jp"],r["id"])
-        where="""r.brain=? AND r.product=? AND r.sku=? AND r.variant=? AND r.ref_jp=? AND
-            COALESCE((SELECT text FROM content_evidence WHERE kind='spec' AND run=r.id ORDER BY id DESC LIMIT 1),'')=
-            COALESCE((SELECT text FROM content_evidence WHERE kind='spec' AND run=? ORDER BY id DESC LIMIT 1),'')"""
-        out=[("Dùng được" if row["rating"]=="good" else "Chưa đạt")+" · "+row["rating_note"] for row in self.st.rows(
-            "SELECT * FROM content_runs r WHERE "+where+" AND rating<>'' ORDER BY finished DESC LIMIT 4",params)]
-        rows=self.st.rows("SELECT x.*,w.* FROM content_results x JOIN result_windows w ON w.result=x.id JOIN content_runs r ON x.run=r.id WHERE "+where+
-                          " AND w.confirmed=1 ORDER BY w.period DESC,x.id DESC LIMIT 100",params)
-        seen=set()
-        for x in rows:
-            key=x["url"] or (x["run"],x["version"],x["hook"])
-            if key in seen:
-                continue
-            seen.add(key)
-            net=(x["commission"]-x["cost"])/x["hours"] if x["commission"] is not None and x["hours"] else None
-            out.append(f'{x["direction"]} · bản {x["version"]} · {x["period"]} ngày · {x["hook"]} · xem {x["views"]}, nhấp {x["clicks"]}, đơn {x["orders"]}, ròng/giờ {round(net) if net is not None else "chưa biết"}')
-            if len(seen)>=6:
-                break
+    def lessons(self, r):
+        """Bài học để AI lượt sau đọc. Đúng sản phẩm đứng trước, rồi cùng sản phẩm khác mẫu, cuối cùng là sản phẩm khác cùng Brain, có ghi nhãn."""
+        spec = "COALESCE((SELECT text FROM content_evidence WHERE kind='spec' AND run=r.id ORDER BY id DESC LIMIT 1),'') spec"
+        me = self.st.one(f"SELECT r.*,{spec} FROM content_runs r WHERE r.id=?", (r["id"],)) or {**r, "spec": ""}
+
+        def near(x):
+            same = _plain(x["product"]) == _plain(me["product"])
+            if same and (x["sku"], x["variant"], x["spec"]) == (me["sku"], me["variant"], me["spec"]):
+                return 0
+            return 1 if same or (me["sku"] and x["sku"] == me["sku"]) else 2
+
+        def label(x, k):
+            return ("", "[Cùng sản phẩm, khác mã hoặc thông số] ", f"[Từ sản phẩm khác: {x['product']}] ")[k]
+
+        out, seen, count = [], set(), {}
+        rated = self.st.rows(f"SELECT r.*,{spec} FROM content_runs r WHERE r.brain=? AND r.rating<>'' ORDER BY r.finished DESC LIMIT 60", (r["brain"],))
+        done = self.st.rows(f"SELECT x.*,w.period,w.cost,r.product,r.sku,r.variant,{spec} FROM content_results x JOIN result_windows w ON w.result=x.id "
+                            "JOIN content_runs r ON x.run=r.id WHERE r.brain=? AND w.confirmed=1 ORDER BY w.period DESC,x.id DESC LIMIT 200", (r["brain"],))
+        for k in (0, 1, 2):
+            for x in [x for x in rated if near(x) == k][:(4, 2, 2)[k]]:
+                out.append(label(x, k) + ("Dùng được" if x["rating"] == "good" else "Chưa đạt") + " · " + x["rating_note"])
+            for x in done:                               # một bài đăng chỉ lấy lần đo dài ngày nhất
+                key = x["url"] or (x["run"], x["version"], x["hook"])
+                if near(x) != k or key in seen or count.get(k, 0) >= (6, 3, 3)[k]:
+                    continue
+                seen.add(key)
+                count[k] = count.get(k, 0) + 1
+                net = (x["commission"] - (x["cost"] or 0)) / x["hours"] if x["commission"] is not None and x["hours"] else None
+                out.append(label(x, k) + f'{x["direction"]} · bản {x["version"]} · {x["period"]} ngày · {x["hook"]} · xem {x["views"]}, nhấp {x["clicks"]}, đơn {x["orders"]}, ròng/giờ {round(net) if net is not None else "chưa biết"}')
         return out
+
+    # ---- sau khi đăng: tới kỳ thì nhắc, số đã nhập một lần thì nơi khác lấy lại ----
+    def question(self, rid) -> str:
+        return (self.st.one("SELECT question FROM content_asks WHERE run=?", (rid,)) or {}).get("question", "")
+
+    def due(self, brain) -> list:
+        """Bài đã gắn, tới mốc 7 hoặc 30 ngày mà chưa có số. Quá lâu thì thôi nhắc."""
+        out, now = [], time.time()
+        for p in self.st.rows("SELECT p.run,p.url,p.version,p.direction,p.hook,p.published,r.product,(SELECT MAX(w.period) FROM content_results x JOIN result_windows w ON w.result=x.id "
+                              "WHERE x.run=p.run AND x.url=p.url) got FROM published_posts p JOIN content_runs r ON r.id=p.run WHERE p.brain=? AND p.published BETWEEN ? AND ? "
+                              "ORDER BY p.published LIMIT 60", (brain, now - 60 * 86400, now - 7 * 86400)):
+            step = 30 if now - p["published"] >= 30 * 86400 else 7
+            if (p.pop("got") or 0) < step:
+                out.append({**p, "period": step})
+        return out
+
+    def posts(self, brain) -> list:
+        """Số mới nhất của từng bài đã đăng, để phép thử và sổ giá trị lấy lại thay vì nhập lần nữa."""
+        out = {}
+        for x in self.st.rows("SELECT x.id,x.run,x.version,x.hook,x.url,x.views,x.clicks,x.orders,x.commission,x.hours,x.noted,w.period,w.cost,w.confirmed,r.product FROM content_results x "
+                              "JOIN result_windows w ON w.result=x.id JOIN content_runs r ON r.id=x.run WHERE r.brain=? ORDER BY w.period DESC,x.id DESC LIMIT 200", (brain,)):
+            out.setdefault(x["url"], x)
+        return sorted(out.values(), key=lambda x: -x["noted"])[:30]
 
     def edit(self, r, changes: dict):
         """Chủ sửa câu: ra phiên bản mới và phải kiểm lại, phiên bản cũ giữ nguyên."""

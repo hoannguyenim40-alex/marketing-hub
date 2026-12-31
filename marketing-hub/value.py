@@ -182,6 +182,66 @@ class Value:
         ).fetchone()[0]
         return rd, ct, count
 
+    def waiting(self, raw):
+        """Đếm việc chờ chủ trong Brain này cho mục Đang chờ bạn. Không có Brain hợp lệ thì coi như không có gì."""
+        try:
+            brain, _, paths = self.scope(raw)
+        except (ValueError, OSError):
+            return dict(agent=0, tests=0, trials=0)
+        wild, today = ",".join("?" for _ in paths), date.today().isoformat()
+        with self.st.db() as db:
+            agent = db.execute(
+                "SELECT COUNT(*) FROM vh_inbox WHERE brain=? AND status='review'", (brain,)
+            ).fetchone()[0]
+            tests = db.execute(
+                f"""SELECT COUNT(*) FROM rd_tests t JOIN rd_projects p ON p.id=t.project
+                WHERE p.brain IN ({wild}) AND t.finished IS NULL AND t.created+t.days*86400<=?""",
+                (*paths, time.time()),
+            ).fetchone()[0]
+            cases = [
+                json.loads(r[0])
+                for r in db.execute(
+                    "SELECT body FROM vh_directions WHERE brain=?", (brain,)
+                )
+            ]
+        trials = sum(
+            bool(c.get("started") and c["due"] <= today)
+            and not c.get("result")
+            and not c.get("cancelled")
+            for c in cases
+        )
+        return dict(agent=agent, tests=tests, trials=trials)
+
+    def posts(self, db, brain, paths):
+        """Bài đã đối soát hoa hồng ở Hướng nội dung mà sổ giá trị chưa cộng kỳ đo đó. Mỗi bài lấy kỳ dài nhất."""
+        wild = ",".join("?" for _ in paths)
+        rows = db.execute(
+            f"""SELECT x.id,x.run,x.version,x.url,x.commission,w.period,w.cost,p.published,r.product,
+            (SELECT s.project FROM vh_sources s WHERE s.brain=? AND s.kind='content' AND s.ref=x.run) project
+            FROM content_results x JOIN result_windows w ON w.result=x.id JOIN content_runs r ON r.id=x.run
+            JOIN published_posts p ON p.run=x.run AND p.url=x.url AND p.brain=r.brain
+            WHERE r.brain IN ({wild}) AND w.confirmed=1 AND x.commission IS NOT NULL
+            ORDER BY w.period DESC,x.id DESC LIMIT 200""",
+            (brain, *paths),
+        )
+        out = {}
+        for r in rows:
+            if r["url"] in out:
+                continue
+            x = dict(r, work=norm("bài đã đăng " + hashlib.sha256(r["url"].encode()).hexdigest()[:12]))
+            begin = date.fromtimestamp(x.pop("published"))
+            x.update(
+                begin=begin.isoformat(),
+                end=(begin + timedelta(days=x["period"])).isoformat(),
+            )
+            old = db.execute(
+                "SELECT id,end FROM vh_measures WHERE brain=? AND work=? AND void_reason='' ORDER BY end DESC",
+                (brain, x["work"]),
+            ).fetchone()
+            x["old"] = old["id"] if old else ""
+            out[r["url"]] = None if old and old["end"] >= x["end"] else x
+        return [x for x in out.values() if x]
+
     def values(self, db, brain):
         rows = db.execute(
             """SELECT project,COUNT(*) n,SUM(revenue) revenue,SUM(saved) saved,SUM(cost) cost,SUM(hours) hours
@@ -255,6 +315,7 @@ class Value:
                 )
             ]
             quotas = self.quotas(db, brain, m)
+            posts = self.posts(db, brain, paths)[:30]
             notes = [
                 dict(x)
                 for x in db.execute(
@@ -293,6 +354,7 @@ class Value:
             friction=friction,
             notes=notes,
             measures=measures,
+            posts=posts,
             month=m,
             quotas=quotas,
             usage=usage,
@@ -979,6 +1041,52 @@ class Value:
                         *minutes,
                         *calls,
                         choice(b, "quality", {"pass", "fail"}),
+                        now,
+                    ),
+                )
+            elif action == "vh_from_post":
+                post = next(
+                    (x for x in self.posts(db, brain, paths) if str(x["id"]) == str(b.get("result"))),
+                    None,
+                )
+                if not post:
+                    raise ValueError("Bài này đã được cộng hoặc chưa đối soát hoa hồng.")
+                if post["project"] and post["project"] != pid:
+                    raise ValueError("Kịch bản của bài này đang gắn với dự án khác.")
+                if not post["project"]:
+                    if (
+                        db.execute(
+                            "SELECT COUNT(*) FROM vh_sources WHERE brain=? AND project=?",
+                            (brain, pid),
+                        ).fetchone()[0]
+                        >= 10
+                    ):
+                        raise ValueError("Mỗi dự án gắn tối đa 10 nguồn.")
+                    db.execute(
+                        "INSERT INTO vh_sources VALUES(?,?,'content',?)",
+                        (brain, pid, post["run"]),
+                    )
+                # Số 30 ngày đã gồm số 7 ngày: thay bản cũ, không cộng dồn.
+                db.execute(
+                    "UPDATE vh_measures SET void_reason=? WHERE brain=? AND work=? AND void_reason=''",
+                    (f"Thay bằng kỳ {post['period']} ngày của cùng bài", brain, post["work"]),
+                )
+                db.execute(
+                    "INSERT INTO vh_measures VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        ident,
+                        brain,
+                        pid,
+                        post["work"],
+                        post["begin"],
+                        post["end"],
+                        post["commission"],
+                        0,
+                        post["cost"] or 0,
+                        0,
+                        f"{post['product']} · bản {post['version']} · {post['period']} ngày · {post['url']}"[:500],
+                        1,
+                        "",
                         now,
                     ),
                 )

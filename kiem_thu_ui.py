@@ -2,6 +2,7 @@
 
 from kiem_thu_rnd import Context, pl, Request, asyncio, json, tempfile, Path
 from playwright.async_api import async_playwright
+import re
 import shutil
 
 
@@ -90,7 +91,8 @@ async def test(temp):
         await page.goto("https://test.invalid/ext/marketing-hub/")
 
         async def click(name):
-            await page.get_by_text(name, exact=True).first.click()
+            tab = page.get_by_role("tab", name=re.compile(rf"^{re.escape(name)}\s*\d*$"))      # tab có thể kèm số việc đang chờ
+            await (tab if await tab.count() else page.get_by_text(name, exact=True)).first.click()
 
         async def field(name, text):
             await page.locator(f'#rd [name="{name}"]').first.fill(text)

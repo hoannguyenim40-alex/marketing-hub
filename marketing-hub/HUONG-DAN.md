@@ -45,6 +45,11 @@ Dùng được trên cả Mac và Windows. Ví dụ Javis chạy trên Mac, mở
 4. Bấm **Viết kịch bản hướng này**. Kịch bản có lời đọc, hình cho từng cảnh, câu lệnh tạo hình, nguồn của các sự thật và bài đăng viết sẵn.
 5. Sửa câu nếu cần, bấm **Duyệt**. **Chép lời đọc** để dán vào công cụ tạo giọng, **Chép phần hình** để dán vào công cụ tạo ảnh hoặc video.
 6. Đăng xong, mở **Kết quả sau khi đăng**, chọn đúng bản, câu mở đầu, link và giờ đăng. Bấm **Gắn bài vừa đăng**. Đủ kỳ 1, 7, 14 hoặc 30 ngày thì chọn lại bài và ghi số đo. Đánh dấu **Đã đối soát** để đưa vào bài học. Có thể xác nhận một lần số tạm tính bằng cách ghi lại đúng kỳ. Đánh giá "Dùng được" hay "Không dùng được" kèm lý do, lượt sau AI đọc lại.
+7. Không cần nhớ hạn: mục **Đang chờ bạn** ở Tổng quan nhắc chọn hướng, duyệt kịch bản, gắn link bài vừa đăng, và ghi số khi bài tới kỳ 7 ngày rồi 30 ngày. Bấm **Ghi số** là mở đúng bài, đã điền sẵn link và kỳ đo. Bài quá 60 ngày thì thôi nhắc.
+
+**Bài học AI sẽ đọc** hiện ngay trong thẻ. Bài học của đúng sản phẩm đứng trước. Bài học từ mã khác hoặc sản phẩm khác có ghi nhãn, chỉ để học cách mở đầu và cách kể, không làm căn cứ cho thông số.
+
+**Nối các bước:** ở Nghiên cứu, cạnh câu hỏi của khách có nút **Tìm hướng nội dung**. Kịch bản đã duyệt có nút **Đưa sang Đăng bài**, chỉ điền chữ, bạn vẫn chọn video và tự bấm. Số đã ghi cho bài đăng thì không phải nhập lại: phép thử ở Nghiên cứu và Giá trị có ô **Lấy số từ bài đã đăng**, còn mục Giá trị thực tế có nút **Cộng vào dự án này**. Số 30 ngày tự thay số 7 ngày. Giờ làm không bị tính thành giờ tiết kiệm.
 
 "Bằng 3 lần mức thường của kênh" là so với lượt xem ở giữa (trung vị) của các video cùng dạng gần đây trên chính kênh đó. Dưới 5 video thì ghi là chưa so được. Video vừa đăng của kênh không tính vào mức thường, còn video quá 5 năm tuổi không được dùng làm số đo rõ, vì kênh khi đó đã khác.
 

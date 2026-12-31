@@ -134,7 +134,7 @@
     <div id="rdBoard" aria-live="polite"></div>
   </div>
   <div data-tab="Hướng nội dung"><section><h2>Sản phẩm nào?</h2><form id="ctNew"><div class="bar"><input name="product" required minlength="2" maxlength="160" aria-label="Tên sản phẩm" placeholder="Ví dụ: Bình giữ nhiệt"><button class="main">Tìm hướng nội dung</button></div>
-      <details><summary>Có sẵn mã hàng hoặc thông số thì điền thêm</summary><div class="bar"><label>Mã hàng sẽ gắn link<input name="sku" maxlength="80"></label><label>Phiên bản<input name="variant" maxlength="120" placeholder="Ví dụ: 500 ml, nắp bật"></label></div>
+      <details><summary>Có sẵn mã hàng, thông số hoặc câu hỏi của khách thì điền thêm</summary><label class="muted" style="display:block;margin:8px 0">Câu hỏi của khách cần trả lời<input class="wide" name="question" maxlength="200" placeholder="Ví dụ: Bình này giữ nóng được mấy tiếng?"></label><div class="bar"><label>Mã hàng sẽ gắn link<input name="sku" maxlength="80"></label><label>Phiên bản<input name="variant" maxlength="120" placeholder="Ví dụ: 500 ml, nắp bật"></label></div>
         <textarea class="wide" name="spec" rows="3" style="margin-top:10px" aria-label="Thông số" placeholder="Thông số có căn cứ của đúng mẫu này, chép từ bao bì hoặc trang nhà bán"></textarea>
         <label class="muted"><input type="checkbox" name="ref_jp"> Tham khảo thêm cách kể của video Nhật</label></details></form>
       <p class="muted">Chrome tìm trên TikTok và YouTube, AI rút ra 1 tới 5 hướng để anh chọn (thường 2 lượt AI). Chọn hướng nào thì AI viết kịch bản đọc và hình cho hướng đó, một AI khác kiểm lại (2 lượt nữa). Không cần quay, không đăng gì cả.</p><p class="muted" id="ctChrome"></p></section>
@@ -403,6 +403,7 @@ function scriptView(b, d, go) {
   if (p.scenes.some((x) => x.prompt)) box.append(fold(id + "i", "Câu lệnh tạo hình", el("ul", {}, ...p.scenes.filter((x) => x.prompt).map((x) => el("li", { textContent: `Cảnh ${p.scenes.indexOf(x) + 1}: ${x.prompt}` })))));
   const ch = Object.entries(s.checks || {}).filter(([, v]) => v.verdict !== "ok"); if (ch.length) box.append(fold(id + "k", `Người kiểm đã sửa hoặc bác ${ch.length} chỗ`, el("ul", {}, ...ch.map(([k, v]) => el("li", {}, `${partName(k)}, ${VERDICT[v.verdict]}: ${v.reason}`, v.before ? el("div", { className: "muted", textContent: `Câu cũ: ${v.before}` }) : "")))));
   const bar = el("div", { className: "bar" }); if (ready && !s.approved) bar.append(el("button", { className: "main", type: "button", textContent: `Duyệt bản ${s.version}`, onclick: () => go("content_approve", { direction: d.id, version: s.version }) }));
+  if (s.approved) bar.append(btn("Đưa sang Đăng bài", () => toPost([p.post.caption || p.post.title, p.post.cta].filter(Boolean).join("\n\n"))));
   bar.append(copy("Chép kịch bản", () => sheet(b, d)), copy("Chép lời đọc", () => voiceOnly(p)), copy("Chép phần hình", () => prompts(p))); box.append(bar);
   if (now && ["done", "fix"].includes(b.stage)) {
     const f = el("form", { className: "form", onsubmit: (e) => { e.preventDefault(); go("content_edit", { changes: Object.fromEntries(new FormData(f)) }); } }, ...[...p.hooks.map((h, i) => [h.id, `Mở đầu ${"AB"[i]}`, h.text]), ...p.scenes.flatMap((x, i) => [[x.id + ".voice", `Cảnh ${i + 1}, lời đọc`, x.voice], [x.id + ".visual", `Cảnh ${i + 1}, hình`, x.visual]])].map(([n, l, v]) => el("label", { className: "muted", style: "display:block" }, l, el("textarea", { className: "wide", name: n, rows: 2, value: v }))), el("button", { textContent: "Lưu thành bản mới và kiểm lại (1 lượt AI)" })); box.append(fold(id + "e", "Tự sửa lời đọc hoặc hình", f));
@@ -417,6 +418,7 @@ function scriptView(b, d, go) {
       x.elements.url.value=row.url;ver.value=row.version;x.elements.hook.value=row.hook;
       x.elements.published.value=new Date(z.getTime()-z.getTimezoneOffset()*60000).toISOString().slice(0,16);
     }));
+    x.dataset.result = id;
     box.append(fold(id + "x", `Kết quả sau khi đăng (${mine.length})`, ...bindings,x, el("ul", {}, ...mine.map((o) => el("li", {}, link(o.url, "Bản "+o.version+" · "+(o.period?o.period+" ngày":"chưa rõ kỳ")+" · "+(o.confirmed?"đã xác nhận":"tạm tính")+" · "+(o.url || "Không có link")), el("div", { className: "muted", textContent: [["lượt xem", o.views], ["nhấp", o.clicks], ["đơn", o.orders], ["hoa hồng", o.commission], ["ròng mỗi giờ", o.per_hour]].filter(([, v]) => v != null).map(([k, v]) => `${vn(v)} ${k}`).join(", ") || "chưa có số" }))))));
   }
   return box;
@@ -436,6 +438,8 @@ function contentCard(b, d) {
     if (free) box.append(el("div", { className: "bar" }, el("button", { type: "button", className: i || b.directions.some((y) => y.script) ? "" : "main", textContent: x.script ? "Viết lại hướng này (2 lượt AI)" : "Viết kịch bản hướng này (2 lượt AI)", onclick: () => go("content_choose", { direction: x.id }) })));
     card.append(box);
   });
+  if (b.question) card.append(el("p", { className: "muted", textContent: `Câu hỏi cần trả lời: ${b.question}` }));
+  if (b.lessons.length) card.append(fold(id + "l", `Bài học AI sẽ đọc ở lượt này (${b.lessons.length})`, el("ul", {}, ...b.lessons.map((t) => el("li", { textContent: t })))));
   if (b.rejected.length) card.append(fold(id + "n", `Đã loại ${b.rejected.length} hướng`, el("ul", {}, ...b.rejected.map((x) => el("li", {}, x.what, el("div", { className: "muted", textContent: x.why }))))));
   if (b.videos.length) card.append(fold(id + "v", `Video đã đọc kỹ (${b.videos.length})`, el("ul", {}, ...b.videos.map((v) => el("li", {}, link(v.url, v.title || v.url), el("div", { className: "muted", textContent: `${measured(v)}. ${v.why}` }))))));
   const bar = el("div", { className: "bar" }); if (b.need || b.working) bar.append(btn("Gọi lại AI", () => go("content_retry")));
@@ -449,6 +453,33 @@ function contentCard(b, d) {
 }
 async function startAgain(b) { const d = await act("content_start", { product: b.product, sku: b.sku, variant: b.variant, again: true }); if (d) await later(d); }
 let drawn = "";
+// Từ mục Đang chờ bạn: mở đúng chỗ ghi link hoặc ghi số của bài đó, điền sẵn những gì đã biết.
+function openResult(run, direction, post) {
+  opened.add(run + direction + "x"); drawn = ""; show("Hướng nội dung"); drawContent(DATA);
+  const f = document.querySelector(`form[data-result="${run}${direction}"]`); if (!f) return;
+  if (post) {
+    const z = new Date(post.published * 1000), at = new Date(z.getTime() - z.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    for (const [k, v] of Object.entries({ url: post.url, version: post.version, hook: post.hook, published: at, period: post.period })) f.elements[k].value = v;
+  }
+  f.scrollIntoView({ block: "center" }); f.elements[post ? "views" : "url"].focus();
+}
+function toPost(text) {
+  const f = $("wr"), now = f.message.value.trim(); if (now && now !== text && !confirm("Ô soạn bài đang có chữ. Thay bằng bài viết sẵn của kịch bản này?")) return;
+  f.message.value = text; show("Đăng bài"); $("filesInfo").textContent = "Chọn video đã dựng, dán link sản phẩm nếu có, rồi bấm Lưu bài. Đăng xong thì gắn link ở mục Đang chờ bạn."; f.message.focus();
+}
+function toContent(product, question) {
+  const f = $("ctNew"); f.product.value = product; f.question.value = question; f.question.closest("details").open = true; show("Hướng nội dung"); f.product.focus(); f.product.select();
+}
+// Số của bài đã đăng, chọn là điền vào biểu mẫu đang mở. Trả về null khi chưa có bài nào có số.
+function postPicker(form, map, days) {
+  const list = DATA?.flow?.posts || []; if (!list.length) return null;
+  const note = el("span", { className: "muted" }), s = el("select", { style: "width:100%;max-width:26rem;min-width:0", onchange: () => {
+    const p = list[s.value]; note.textContent = ""; if (!p) return;
+    for (const [k, v] of Object.entries(map(p))) if (v != null && form.elements[k]) form.elements[k].value = v;
+    note.textContent = [days && +days !== p.period ? `Số này là kỳ ${p.period} ngày, phép thử đo ${days} ngày.` : "", p.confirmed ? "" : "Số tạm tính, chưa đối soát."].filter(Boolean).join(" ");
+  } }, new Option("Tự nhập", ""), ...list.map((p, i) => new Option(`${p.product} · ${p.period} ngày · ${p.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 45)}`, i)));
+  return el("div", { className: "bar" }, el("label", { style: "min-width:0;max-width:100%" }, "Lấy số từ bài đã đăng", s), note);
+}
 function drawContent(d) {
   const on = d.devices.some((x) => x.online), chrome = on ? "" : d.devices.length ? "Chrome chưa kết nối. Mở Chrome đã ghép và bật Tự chạy trong extension, nếu không lượt tìm sẽ nằm chờ." : "Chưa ghép Chrome nên chưa tìm được video. ";
   if ($("ctChrome").dataset.now !== chrome + d.no_apps) { $("ctChrome").dataset.now = chrome + d.no_apps; $("ctChrome").replaceChildren(...(chrome ? [chrome] : []), ...(d.devices.length ? [] : [btn("Ghép Chrome", () => show("Tổng quan"))]), ...(d.no_apps ? [el("span", { className: "bad", style: "display:block;margin-top:8px", textContent: d.no_apps })] : [])); }
@@ -663,7 +694,7 @@ function drawHub(d) {
   $("startTitle").textContent = left ? `Bắt đầu: xong ${must.length - left}/${must.length} bước` : "Đã sẵn sàng";
   draw("start", [must, pages, d.drive.ready, d.brain_path, BRAINS, d.fanpages?.error, d.accounts > 0], () => {
     const install = el("ol", {}, el("li", {}, el("a", { className: "btn", href: "/ext/marketing-hub/extension.zip", textContent: "Tải extension" }), WIN ? " rồi bấm chuột phải vào tệp vừa tải, chọn Giải nén tất cả (Extract All). Để thư mục ở chỗ cố định, đừng xoá." : " rồi bấm đúp tệp vừa tải để giải nén. Giữ lại thư mục marketing-hub-extension."), el("li", {}, "Mở tab mới, dán ", el("b", { textContent: "chrome://extensions" }), " vào thanh địa chỉ. ", copy("Chép địa chỉ", () => "chrome://extensions")),
-      el("li", {}, "Bật Chế độ dành cho nhà phát triển ở góc trên bên phải, rồi bấm Tải tiện ích đã giải nén và chọn thư mục vừa giải nén.", WIN && " Windows tạo hai lớp thư mục cùng tên marketing-hub-extension: mở lớp ngoài, chọn lớp bên trong.", shot("cai-1", "Trang tiện ích của Chrome, khoanh công tắc Chế độ dành cho nhà phát triển và nút Tải tiện ích đã giải nén")),
+      el("li", {}, "Bật Chế độ dành cho nhà phát triển ở góc trên bên phải, rồi bấm Tải tiện ích đã giải nén và chọn thư mục vừa giải nén.", WIN ? " Windows tạo hai lớp thư mục cùng tên marketing-hub-extension: mở lớp ngoài, chọn lớp bên trong." : "", shot("cai-1", "Trang tiện ích của Chrome, khoanh công tắc Chế độ dành cho nhà phát triển và nút Tải tiện ích đã giải nén")),
       el("li", {}, "Quay lại đúng trang này, bấm biểu tượng Marketing Hub trên thanh Chrome (nằm trong hình mảnh ghép), rồi bấm Ghép với Javis đang mở.", shot("cai-2", "Cửa sổ nhỏ của extension với nút Ghép với Javis đang mở")));
     const moved = el("p", { className: "muted", textContent: "Chrome này từng ghép rồi mà link Javis đã đổi: không cần tải lại. Mở trang này bằng link mới, bấm biểu tượng Marketing Hub rồi bấm nút ghép." });
     const all = [step(1, must[0], must[0] ? "Đã ghép Chrome" : "Ghép Chrome, làm một lần, khoảng 2 phút", must[0] ? fold("again", "Ghép thêm Chrome khác hoặc cài lại", moved, install) : install),
@@ -679,7 +710,16 @@ function drawHub(d) {
   badge("Làm lần lượt", d.tasks.length); badge("Bình luận", sug + fresh); badge("Khách tiềm năng", leads); badge("Đăng bài", drafts);
   const chatNew = d.chats.filter((m) => m.status === "new").length, chatSug = d.chats.filter((m) => m.status === "suggested").length; badge("Tin nhắn", chatNew + chatSug);
   const go = (tab) => btn("Mở", () => show(tab));
-  fill("todo", [due.length && row(`${due.length} việc làm lần lượt`, Object.keys(KIND).map((k) => [KIND[k], due.filter((t) => t.kind === k).length]).filter(([, n]) => n).map(([k, n]) => `${k.toLowerCase()} ${n}`).join(", "), btn("Bắt đầu", () => begin()), go("Làm lần lượt")), sug && row(`${sug} câu trả lời AI đã soạn, chờ duyệt`, "", go("Bình luận")), chatNew + chatSug && row(`${chatNew + chatSug} tin nhắn của khách chờ trả lời`, "", go("Tin nhắn")), fresh && row(`${fresh} bình luận mới chưa có câu trả lời`, "", go("Bình luận")), ok && row(`${ok} câu đã duyệt, chưa gửi`, "", go("Bình luận")), drafts && row(`${drafts} bài nháp Fanpage`, "", go("Đăng bài")), leads && row(`${leads} khách tiềm năng chưa liên hệ`, "", go("Khách tiềm năng"))].filter(Boolean), "Không có gì chờ bạn.");
+  // Việc trong chuỗi nội dung: chọn hướng, duyệt, gắn link, ghi số, rồi đối chiếu phép thử.
+  const flow = d.flow, live = d.content.filter((b) => b.rating !== "bad"), names = (l) => [...new Set(l.map((b) => b.product))].slice(0, 3).join(", ");
+  const pickOne = live.filter((b) => b.stage === "choose"), written = live.map((b) => ({ ...b, now: b.directions.find((x) => x.id === b.chosen) })).filter((b) => b.stage === "done" && b.now?.script?.passed);
+  const unread = written.filter((b) => !b.now.script.approved), unposted = written.filter((b) => b.now.script.approved && !b.bindings.some((p) => p.version === b.now.script.version));
+  badge("Hướng nội dung", pickOne.length + unread.length + flow.due.length);
+  fill("todo", [due.length && row(`${due.length} việc làm lần lượt`, Object.keys(KIND).map((k) => [KIND[k], due.filter((t) => t.kind === k).length]).filter(([, n]) => n).map(([k, n]) => `${k.toLowerCase()} ${n}`).join(", "), btn("Bắt đầu", () => begin()), go("Làm lần lượt")), sug && row(`${sug} câu trả lời AI đã soạn, chờ duyệt`, "", go("Bình luận")), chatNew + chatSug && row(`${chatNew + chatSug} tin nhắn của khách chờ trả lời`, "", go("Tin nhắn")), fresh && row(`${fresh} bình luận mới chưa có câu trả lời`, "", go("Bình luận")), ok && row(`${ok} câu đã duyệt, chưa gửi`, "", go("Bình luận")), drafts && row(`${drafts} bài nháp Fanpage`, "", go("Đăng bài")), leads && row(`${leads} khách tiềm năng chưa liên hệ`, "", go("Khách tiềm năng")),
+    pickOne.length && row(`${pickOne.length} sản phẩm chờ bạn chọn hướng`, names(pickOne), go("Hướng nội dung")), unread.length && row(`${unread.length} kịch bản chờ bạn duyệt`, names(unread), go("Hướng nội dung")),
+    ...unposted.slice(0, 3).map((b) => row(`Đã duyệt, chưa gắn link bài đăng: ${b.product}`, "Đăng xong thì dán link để tới kỳ còn đo được", btn("Gắn link", () => openResult(b.id, b.chosen)))), unposted.length > 3 && row(`${unposted.length - 3} kịch bản khác chưa gắn link bài đăng`, "", go("Hướng nội dung")),
+    ...flow.due.slice(0, 5).map((p) => row(`Tới kỳ đo ${p.period} ngày: ${p.product}`, p.url, btn("Ghi số", () => openResult(p.run, p.direction, p)))), flow.due.length > 5 && row(`${flow.due.length - 5} bài khác tới kỳ đo`, "", go("Hướng nội dung")),
+    flow.tests && row(`${flow.tests} phép thử nghiên cứu tới hạn ghi kết quả`, "", go("Nghiên cứu")), flow.agent && row(`${flow.agent} kết quả agent chờ kiểm chứng`, "", go("Giá trị")), flow.trials && row(`${flow.trials} thử nghiệm định hướng tới hạn đối chiếu`, "", go("Giá trị"))].filter(Boolean), "Không có gì chờ bạn.");
   // ---- làm lần lượt
   const by = (k) => d.tasks.filter((t) => t.kind === k), able = (k) => Math.max(0, ...(d.devices.length ? d.devices.map((x) => x.today[LIMIT[k]][0]) : [0]));
   fill("kinds", Object.keys(KIND).filter((k) => by(k).length).map((k) => { const n = by(k), now = n.filter((t) => !t.due).length; return row(`${KIND[k]}: ${n.length}`, `hôm nay còn làm được ${able(k)}${n.length - now ? `, ${n.length - now} việc hẹn giờ sau` : ""}`, now > 0 && btn("Bắt đầu", () => begin([k]))); }), "Chưa có việc nào. Việc vào đây khi bạn đăng bài vào nhóm, duyệt câu trả lời bình luận hoặc tin nhắn, xếp kết bạn hoặc thả cảm xúc.");
@@ -821,7 +861,7 @@ const research = (() => {
       sub("Nhãn tự động dựa trên chữ trong tiêu đề. Mở từng video và xác nhận tình tiết ở phần Bằng chứng."),
       h("Các nhóm giống nhau"),...(a.repeated.length?a.repeated.map(g=>el("div",{},txt(g.name),sub((g.verified?"Theo nhãn thủ công":"Theo tiêu đề")+" · "+g.count+" video · "+g.channels+" kênh"),bar(...g.urls.map((u,i)=>link(u,"Mẫu "+(i+1)))))):[sub("Chưa có nhóm trùng rõ trong mẫu.")]),
       h("Câu hỏi cần kiểm tra"),sub("Chỉ hiện câu hỏi đã đọc và chưa được đánh dấu đã giải đáp. Đây là gợi ý kiểm chứng."),
-      ...a.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video",...(sample?[]:[btn("Dùng để thử",()=>{const f=document.getElementById("rdHyp"); f.value=g.question;f.focus();})]))),
+      ...a.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video",...(sample?[]:[btn("Dùng để thử",()=>{const f=document.getElementById("rdHyp"); f.value=g.question;f.focus();})," ",btn("Tìm hướng nội dung",()=>toContent(p.name,g.question))]))),
       h("Điều có thể làm nhận định sai"),txt(a.counter),
       ...a.contrasts.map((x,i)=>el("p",{},i?"Kênh tăng chậm hơn · ":"Tỷ số tốc độ cao nhất · ",link(x.url,x.title), " · "+x.channel+" · "+val(x.ratio,"×"))),...a.caution.map(sub));
     board.replaceChildren(top,evidence);
@@ -852,7 +892,12 @@ const research = (() => {
       if(t.snapshot.budget!=null)x.append(sub("Ngân sách · "+val(t.snapshot.budget," đồng")));
       if(t.finished)x.append(txt((t.over?"Vượt ngân sách":t.hit?"Đạt":"Chưa đạt")+" · "+val(t.measured)+" · "+t.memo),sub(t.hours+" giờ · chi phí "+val(t.cost," đồng")));
       else if(t.due>Date.now()/1000)x.append(sub("Ghi kết quả từ "+date(t.due)));
-      else x.append(form("rd_outcome",{trial:t.id},bar(...(t.metric==="profit"?[num("net","Hoa hồng đã đối soát")]:t.metric==="finish"?[num("measured","Xem hết (%)")]:[num("views","Lượt xem",1),num("actions",t.metric==="follow"?"Theo dõi mới":"Lượt chia sẻ")]),num("cost","Chi phí (đồng)"),num("hours","Giờ làm",.01)),bar(field("memo","Điều học được"),el("button",{textContent:"Ghi kết quả"}))));
+      else{
+        const f=form("rd_outcome",{trial:t.id},bar(...(t.metric==="profit"?[num("net","Hoa hồng đã đối soát")]:t.metric==="finish"?[num("measured","Xem hết (%)")]:[num("views","Lượt xem",1),num("actions",t.metric==="follow"?"Theo dõi mới":"Lượt chia sẻ")]),num("cost","Chi phí (đồng)"),num("hours","Giờ làm",.01)),bar(field("memo","Điều học được"),el("button",{textContent:"Ghi kết quả"})));
+        const pick=postPicker(f,q=>({net:q.confirmed?q.commission:null,views:q.views,cost:q.cost,hours:q.hours}),t.days);
+        if(pick)f.prepend(pick);
+        x.append(f);
+      }
       trial.append(x);
     }
     board.append(trial,cards);
@@ -961,6 +1006,9 @@ const valueDesk = (() => {
     const val=el("section",{},txt("Giá trị thực tế","","h2"),
       p.n?txt(cash(p.net)+" ròng · "+fmt(p.hours)+" giờ ròng · "+p.n+" kỳ đã xác nhận","big"):sub("Chưa có kỳ đã xác nhận."),
       sub("Giá trị ròng = thu tăng thêm + tiền tránh chi - chi phí phát sinh. Giờ tiết kiệm ròng ghi riêng, có thể âm. Không cộng ước lượng hoặc đếm lại tiền đã ghi ở mục khác."),
+      ...(d.posts.some(x=>!x.project||x.project===pid)?[el("div",{className:"vhBox"},txt("Bài đã đăng có hoa hồng đối soát","","strong"),
+        sub("Lấy thẳng số đã ghi ở Hướng nội dung. Số 30 ngày tự thay số 7 ngày. Nếu anh đã ghi tay kỳ này thì đừng cộng lần nữa."),
+        ...d.posts.filter(x=>!x.project||x.project===pid).map(x=>el("p",{},link(x.url,x.product)," · "+x.period+" ngày · "+cash(x.commission-(x.cost||0))+" ",button(x.old?"Thay số cũ":"Cộng vào dự án này","vh_from_post",{project:pid,result:x.id}))))]:[]),
       detail("Ghi một kỳ đo",form("vh_measure",{project:pid},"Lưu kết quả",field("work","Mã công việc duy nhất trên toàn Brain","",150),day("begin","Từ ngày (bao gồm)",ds(yesterday)),day("end","Đến ngày (không bao gồm)",ds(today)),num("revenue","Thu tăng thêm đã đối chiếu (đ)",0),num("saved","Tiền thực sự tránh chi (đ)",0),num("cost","Chi phí phát sinh (đ)",0),num("hours","Giờ tiết kiệm ròng",0,-100000),area("evidence","Chứng từ hoặc phương pháp đối chiếu","",500),label("Đã xác nhận số liệu",el("input",{name:"confirmed",type:"checkbox"})))),
       ...d.measures.filter(x=>x.project===pid).map(x=>el("div",{className:"vhBox"},txt(x.work+" · "+x.begin+" → "+x.end,"","strong"),sub(x.void_reason?"Đã hủy · "+x.void_reason:x.confirmed?"Đã xác nhận":"Ước lượng, chưa cộng"),txt(cash(x.revenue+x.saved-x.cost)+" · "+fmt(x.hours)+" giờ"),sub(x.evidence),
         ...(!x.void_reason?[detail("Hủy bản ghi sai",form("vh_void",{kind:"measure",record:x.id},"Hủy số liệu",field("reason","Lý do hủy","",300)))]:[]))));
@@ -1057,9 +1105,14 @@ const valueDesk = (() => {
           if(state.ready)card.append(button("Bắt đầu và khóa tiêu chí","vh_start",meta));
         }
         if(active){
-          if(x.today>=c.due)card.append(detail("Đối chiếu kết quả",form("vh_finish",meta,"Chốt kết quả và lưu bài học",
+          if(x.today>=c.due){
+            const f=form("vh_finish",meta,"Chốt kết quả và lưu bài học",
             num("actual",x.metrics[c.metric],"",c.metric==="margin"?-1e12:0),num("sample","Cỡ mẫu thực tế","",1),num("hours","Giờ đã dùng"),num("cost","Chi thực tế (đ)"),
-            field("evidence","Mã đối chiếu"),area("lesson","Điều đã học","",400),area("next","Cách làm lần tới","",400))));
+            field("evidence","Mã đối chiếu"),area("lesson","Điều đã học","",400),area("next","Cách làm lần tới","",400));
+            const pick=postPicker(f,q=>({actual:!q.confirmed?null:c.metric==="orders"?q.orders:c.metric==="margin"&&q.commission!=null?q.commission-(q.cost||0):null,hours:q.hours,cost:q.cost,evidence:(q.period+" ngày · "+q.url).slice(0,200)}),c.days);
+            if(pick)f.prepend(pick);
+            card.append(detail("Đối chiếu kết quả",f));
+          }
           card.append(detail("Dừng sớm",form("vh_cancel",meta,"Dừng thử và ghi lý do",field("reason","Lý do dừng","",400))));
         }
         if(c.result)card.append(txt("Đã đo · "+fmt(c.result.actual)+" · "+c.result.sample+" mẫu · "+cash(c.result.cost)+" · "+fmt(c.result.hours)+" giờ"),txt(c.result.lesson));

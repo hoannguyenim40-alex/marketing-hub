@@ -1,6 +1,6 @@
 [
- "Sửa AI lọc theo quy tắc: bài bị loại ẩn khỏi Kho bài và chuyển vào thư mục Đã loại, vẫn giữ ở lượt khác đang dùng.",
- "Cào lại YouTube Shorts đã lưu từ bản cũ thì cập nhật đúng bài đó, không tạo bài trùng.",
- "Lọc theo ngày: giữ bài không đọc được ngày đăng và ghi chưa rõ ngày đăng.",
- "Có thêm tab Giá trị và Nghiên cứu nếu cập nhật từ 1.12.0. Extension giữ nguyên 1.12.0."
+ "Bài học của các lượt trước được đưa lại cho AI: đúng sản phẩm đứng trước, sản phẩm khác có ghi nhãn. Câu hỏi của khách cũng đi theo lượt tìm.",
+ "Đang chờ bạn nhắc thêm: chọn hướng, duyệt kịch bản, gắn link bài đăng, ghi số khi tới kỳ 7 và 30 ngày, phép thử tới hạn, kết quả agent chờ kiểm chứng.",
+ "Số của bài đã đăng chỉ nhập một lần ở Hướng nội dung: Nghiên cứu và Giá trị chọn bài là lấy lại, số 30 ngày tự thay số 7 ngày.",
+ "Thêm nút đưa câu hỏi từ Nghiên cứu sang Hướng nội dung, và đưa bài viết sẵn sang Đăng bài."
 ]

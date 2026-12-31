@@ -11,7 +11,7 @@ def main(original, temp):
     sys.modules["prior"] = pkg
     from prior import plugin as old
 
-    assert old.VERSION == "1.13.0" and pl.VERSION == "1.15.2"
+    assert old.VERSION == "1.13.0" and pl.VERSION == "1.16.0"
     brain = temp / "brain"
     brain.mkdir()
     data = temp / "data"
