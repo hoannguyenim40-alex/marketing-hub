@@ -1,6 +1,6 @@
 # Marketing Hub cho Javis OS
 
-**Ứng viên 1.15.0** · [Định hướng từ Brain](marketing-hub/TUONG-LAI.md) · [Kiểm thử](KIEM-THU-1.15.0.md). Trong Giá trị, chọn dự án để đối chiếu thị trường, đặt giới hạn và nhận kết quả có duyệt từ agent. Nhánh thử nghiệm chưa cập nhật qua main. Sao lưu thư mục dữ liệu và Brain trước khi cài thử.
+**Thử nghiệm 1.15.1** · [Cách dùng thẻ Hôm nay và đo 5 cặp công việc](THU-NGHIEM-HANG-NGAY.md) · [Định hướng từ Brain](marketing-hub/TUONG-LAI.md) · [Kiểm thử](KIEM-THU-1.15.0.md). Trong Giá trị, chọn dự án để đối chiếu thị trường, đặt giới hạn và nhận kết quả có duyệt từ agent. Nhánh thử nghiệm chưa cập nhật qua main. Sao lưu thư mục dữ liệu và Brain trước khi cài thử.
 
 Plugin marketing mạng xã hội cho Javis OS, dùng được trên macOS và Windows: nhập tên sản phẩm để nhận hướng nội dung và kịch bản cho video giấu mặt, cào bài viral từ 7 nền tảng bằng Chrome của chính bạn (chỉ đọc), rút insight, tìm khách tiềm năng, soạn và hẹn giờ bài Fanpage, trả lời bình luận, soạn câu trả lời tin nhắn của nick cá nhân, và làm lần lượt các việc đăng nhóm, trả lời, kết bạn, thả cảm xúc (Chrome chuẩn bị sẵn, chủ bấm nút cuối).
 

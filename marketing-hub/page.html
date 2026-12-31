@@ -82,6 +82,10 @@
   #vhOutlook details {margin-block:12px}
   #vhOutlook h3 {margin:6px 0;color:var(--value-accent)}
   #vhOutlook .vhCard {margin-block:9px}
+  #vh #vhToday {border-inline-start:4px solid var(--value-accent);padding:16px}
+  #vh #vhToday .vhChoices {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+  #vh #vhToday .vhChoices button {width:auto;white-space:normal}
+  #vh #vhToday p {margin:6px 0}
   #vh .vhSubtle {font-size:13px;color:var(--muted)}
 </style>
 <div class="shell"><aside><h1>Marketing Hub</h1><nav role="tablist" id="tabs"></nav><div class="muted" id="extNow"></div><details id="nt"><summary>Ghi chỗ cần sửa</summary><form id="ntf"><textarea class="wide" name="text" rows="3" required aria-label="Chỗ cần sửa" placeholder="Ở mục này muốn đổi gì?"></textarea><button>Ghi lại</button></form></details></aside><main>
@@ -1074,14 +1078,46 @@ const valueDesk = (() => {
           const view=await api("vh_outlook",{project});
           if(scope!==d?.scope||pid!==project||!outlook.isConnected)return;
           const snap=view.snapshot,cfg=snap.profile,summary=view.summary;
-          const [first,...later]=summary.actions;
+          send.disabled=snap.availability!=="ready";
+          const [first]=summary.actions;
           const pct=v=>v==null?"thiếu mẫu":fmt((v-1)*100)+"%";
-          const method=el("div",{className:"vhCard"},sub("Ưu tiên hiện tại · "+summary.as_of),title(first.what),txt(first.why),txt(first.do));
+          const method=el("div",{id:"vhToday",className:"vhCard"},sub("HÔM NAY   /   "+summary.as_of+"   ·   Xử lý tại máy"),title(first.what),txt(first.why),...(first.do?[txt(first.do)]:[]));
+          const action=(text,verdict,choice=first.key)=>btn(text,()=>{
+            if(!outlook.isConnected||pid!==project||scope!==d?.scope)return;
+            if(box.dataset.edited && !confirm("Lưu phản hồi sẽ tải lại dự án và bỏ phần đang nhập. Tiếp tục?"))return;
+            submit("vh_feedback",{project,revision:snap.revision,choice,verdict});
+          });
+          const choices=(...buttons)=>el("div",{className:"vhChoices"},...buttons);
+          if(first.key)method.append(choices(action("Đã đổi quyết định","changed"),action("Đã định làm","known"),action("Bỏ qua","skip"),
+            ...(first.kind==="pain"?[action("Đã xử lý xong","solved")]:[])));
+          if(snap.availability!=="ready")method.append(choices(action("Có thể thử","ready")));
+          else if(!["hold","done"].includes(snap.state)&&!snap.running)method.append(detail("Điều kiện chưa phù hợp",sub("Tạm ngưng thử mới và gửi phiếu agent cho dự án này đến khi anh mở lại."),
+            choices(action("Thiếu mẫu hoặc quyền dùng","access"),action("Thiếu thời gian","time"))));
+          const f=view.feedback;
+          const review=detail("Phản hồi trong 30 ngày · "+(f.changed||0)+" lần đổi quyết định",
+            sub((f.known||0)+" đã định làm · "+(f.skip||0)+" bỏ qua · "+(f.solved||0)+" đã xử lý. Phản hồi do anh ghi, chưa quy thành tiền hoặc giờ tiết kiệm."),
+            ...(snap.reviewed.length?[action("Hoàn tác phản hồi gần nhất","undo",snap.reviewed[0])]:[]));
+          const quick=detail("Ghi nhanh việc tốn công",form("vh_friction",{project,event:view.event},"Ghi thời gian",
+            grid(field("task","Tên việc, giữ cùng tên khi lặp","",160),num("minutes","Số phút thực tế","",0.01)),
+            field("evidence","Căn cứ ngắn, tránh dữ liệu riêng","",400)));
           if(cfg.anchor){
             target.value=cfg.target;
             method.append(sub("Căn cứ · "+cfg.anchor.title+" · "+cfg.anchor.reason),sub("Giới hạn · "+cfg.boundary+" · "+fmt(cfg.hours)+" giờ · "+cash(cfg.cap)));
           }
-          if(later.length)method.append(detail("Xem các việc tiếp theo",...later.map(a=>el("div",{className:"vhBox"},txt(a.what,"","strong"),txt(a.why),sub(a.do)))));
+
+          const pairs=detail("Đo cách làm mới · 5 cặp công việc"+(view.batches.length?" · "+view.batches[0].batch+" · "+view.batches[0].rows.length+"/5 · "+view.batches[0].outcome:""),
+            sub("Mỗi cặp gồm hai ca tương đương, cùng yêu cầu đầu ra. Đổi thứ tự cũ và mới giữa các cặp. Tính cả kiểm tra và sửa lỗi."),
+            sub("Chỉ ghi phần thiết lập phát sinh một lần. Số lượt AI do anh đếm. Phần này không cộng vào sổ giá trị hoặc quota."),
+            ...view.batches.map(g=>detail(g.batch+" · "+g.rows.length+"/5 · "+g.outcome,
+              txt(fmt(g.net)+" phút ròng sau thiết lập · trung vị trước thiết lập "+fmt(g.median)+" phút/cặp"),
+              sub("Chênh lệch lượt AI (mới trừ cũ) "+fmt(g.extra_calls)),
+              ...g.rows.map(r=>detail(r.ref+" · "+fmt(r.before_min)+" → "+fmt(r.after_min)+" phút · "+(r.quality==="pass"?"Đạt":"Lỗi"),
+                sub("Thiết lập "+fmt(r.setup)+" phút · AI "+r.old_calls+" → "+r.new_calls+" lượt"),
+                form("vh_cancel_pair",{project,record:r.id},"Hủy cặp ghi sai",field("reason","Lý do hủy","",300)))))),
+            form("vh_pair",{project},"Lưu cặp đo",
+              grid(field("batch","Tên đợt, giữ nguyên cho 5 cặp","",80),field("ref","Mã cặp riêng trong đợt","",80)),
+              grid(num("before_min","Phút cách cũ","",0.01),num("after_min","Phút cách mới","",0.01),num("setup","Phút thiết lập phát sinh",0)),
+              grid(num("old_calls","Lượt AI cũ"),num("new_calls","Lượt AI mới"),sel("quality","Chất lượng cách mới",[["","Chọn kết quả"],["pass","Cùng chuẩn hoặc tốt hơn"],["fail","Giảm chất lượng"]],""))));
           const plan=planBox.querySelector("form");
           if(!planBox.querySelector(".vhExample")){
             const example=btn("Xem mẫu đối chiếu Mỹ, Anh và Việt Nam",()=>{
@@ -1092,9 +1128,11 @@ const valueDesk = (() => {
             });
             example.classList.add("vhExample");plan.elements.sources.parentElement.before(example);
           }
-          if(cfg.anchor&&!cfg.changed){
+          if(["pain","market"].includes(first.kind)&&cfg.anchor&&!cfg.changed){
             const preset=btn("Dùng căn cứ để soạn phép thử",()=>{
-              const pain=snap.pain,g=summary.groups.find(r=>r.eligible);
+              if(box.dataset.edited&& !confirm("Đang có nội dung nhập. Ghép gợi ý sẽ đặt lại căn cứ và thị trường. Tiếp tục?"))return;
+              box.dataset.edited="1";
+              const pain=first.kind==="pain"?snap.pain:null,g=summary.groups.find(r=>r.eligible&&r.topic===first.topic&&r.platform===first.platform);
               const set=(k,v)=>{if(plan.elements[k]&&!plan.elements[k].value)plan.elements[k].value=v;};
               if(plan.elements.anchor)plan.elements.anchor.value=cfg.anchor.id;
               plan.elements.target.value=cfg.target;
@@ -1154,12 +1192,12 @@ const valueDesk = (() => {
             row.append(btn("Bỏ phiếu",()=>{if(confirm("Bỏ phiếu và xóa kết quả này khỏi hộp chờ? Tác vụ đã gửi cho Javis có thể vẫn chạy."))submit("vh_moderate",{project,ticket:t.id,verdict:"discarded"});}));
             inbox.append(row);
           }
-          outlook.replaceChildren(method,profile,radar,inbox,detail("Phân tích ngoài Javis",sub("Hồ sơ chứa dữ liệu riêng gồm trích đoạn, kết quả, chi phí và câu hỏi. Chỉ lưu ở nơi anh kiểm soát."),dl));
+          outlook.replaceChildren(method,quick,pairs,review,profile,radar,inbox,detail("Phân tích ngoài Javis",sub("Hồ sơ chứa dữ liệu riêng gồm trích đoạn, kết quả, chi phí và câu hỏi. Chỉ lưu ở nơi anh kiểm soát."),dl));
         }catch(e){if(outlook.isConnected)outlook.replaceChildren(txt(e.message,"bad"));}
       }
       const send=btn("Gửi một lần qua Javis",async()=>{
         const agent=agents.value;
-        if(!agent||!AGENTS.some(([_,slug])=>slug===agent)){info("Chọn một agent có sẵn trong Brain.",true);return;}
+        if(send.disabled||!agent||!AGENTS.some(([_,slug])=>slug===agent)){info("Chọn một agent có sẵn trong Brain.",true);return;}
         const body={project,agent,topic:topic.value.trim(),markets:markets.value.trim(),target:target.value.trim().toUpperCase(),confirmed:true};
         if(!body.topic||busy||scope!==d?.scope||pid!==project||!agentBox.isConnected){info("Kiểm tra lại chủ đề và dự án.",true);return;}
         if(!confirm(["Tạo 1 tác vụ AI trên Javis cho "+agent+" trong Brain "+d.brain+"?",body.topic,body.markets+" → "+body.target,
@@ -1176,7 +1214,8 @@ const valueDesk = (() => {
       });
       agentBox.append(sub("Gửi trực tiếp cần hồ sơ đã chọn. Mỗi phiếu được tính khi tạo, kể cả khi gửi lỗi. Hub không biết số token thực của nhà cung cấp."),send);
       const planBox=detail("Đề xuất hướng mới",sub("Đặt mức ban đầu và mục tiêu trên cùng một kỳ, cùng đơn vị. Chỉ lưu số liệu đã có căn cứ. Mẫu nguồn được ghi ngày, cần kiểm tra lại khi quá hạn."),newPlan());
-      box.replaceChildren(heading,facts,outlook,...(cards.length?[txt(x.priority,"","strong")]:[]),fromBrain,agentBox,planBox,
+      box.oninput=()=>{box.dataset.edited="1";};
+      box.replaceChildren(heading,outlook,facts,...(cards.length?[detail("So sánh các phương án",txt(x.priority,"","strong"))]:[]),fromBrain,agentBox,planBox,
         ...(cards.length?[grid(...cards),detail("Dùng dữ liệu ngoài Javis",sub("Tệp chứa thông tin dự án, căn cứ, chi phí và kết quả. Chỉ lưu ở nơi riêng tư."),save)]:[sub("Chọn một vấn đề thực tế, tìm tín hiệu ở thị trường đi trước và thử một thay đổi có thể đo.")]));
       await drawOutlook(planBox);
     }catch(e){if(box.isConnected)box.replaceChildren(txt(e.message,"bad"));}

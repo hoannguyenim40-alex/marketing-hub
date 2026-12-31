@@ -1,11 +1,10 @@
 {
- "version": "1.15.0",
- "sha256": "c266ef6933974fb8455fca5279b63d3e12ddac508ca8c1e1cdf8fffa71aa1fb0",
+ "version": "1.15.1",
+ "sha256": "280732b55e14641feedd9bc0c92a137b821021e605f26e4ef98455e212b50a79",
  "extension": "1.12.0",
  "extension_sha": "46a94bf7abbd61c39a74f371b3c14350ae4b0dae07230e044f841d3aa311a2b0",
  "changes": [
-  "Tự so sánh Radar theo thị trường và hai kỳ, hiển thị thay đổi từ lần xem trước.",
-  "Chọn căn cứ Brain, giới hạn nguồn lực, nhận kết quả từ agent qua phiếu có duyệt.",
-  "Xuất hồ sơ và chạy quy tắc định hướng riêng bằng Python. Giữ extension 1.12.0."
+  "Bản thử nghiệm. Thẻ Hôm nay theo căn cứ Brain, phản hồi và điều kiện thực hiện. Không tự gọi agent.",
+  "Ghi nhanh việc lặp, đóng việc đã xử lý và đo 5 cặp công việc theo thời gian, chất lượng cùng số lượt AI."
  ]
 }

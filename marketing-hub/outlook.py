@@ -8,6 +8,19 @@ from . import direction, foresight
 from .store import redact
 
 DDL = """
+CREATE TABLE IF NOT EXISTS vh_day(
+ brain TEXT,project TEXT,availability TEXT NOT NULL,revision INTEGER NOT NULL,
+ PRIMARY KEY(brain,project));
+CREATE TABLE IF NOT EXISTS vh_feedback(
+ brain TEXT,project TEXT,choice TEXT NOT NULL,kind TEXT NOT NULL,verdict TEXT NOT NULL,created REAL NOT NULL,
+ PRIMARY KEY(brain,project,choice));
+CREATE TABLE IF NOT EXISTS vh_resolved(
+ brain TEXT,project TEXT,event_id TEXT,choice TEXT NOT NULL,PRIMARY KEY(brain,project,event_id));
+CREATE VIEW IF NOT EXISTS vh_open_friction AS
+ SELECT f.* FROM vh_friction f WHERE NOT EXISTS
+ (SELECT 1 FROM vh_resolved r WHERE r.brain=f.brain AND r.project=f.project AND r.event_id=f.id);
+CREATE TABLE IF NOT EXISTS vh_topic_context(
+ ticket TEXT PRIMARY KEY,context TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS vh_seen(brain TEXT,project TEXT,body TEXT NOT NULL,PRIMARY KEY(brain,project));
 CREATE TABLE IF NOT EXISTS vh_profile(
  brain TEXT,project TEXT,body TEXT NOT NULL,PRIMARY KEY(brain,project));
@@ -23,6 +36,13 @@ MAX_WEEK = 3
 
 def digest(s):
     return hashlib.sha256(s.encode()).hexdigest()
+
+
+def available(db, brain, pid):
+    row = db.execute(
+        "SELECT availability FROM vh_day WHERE brain=? AND project=?", (brain, pid)
+    ).fetchone()
+    return not row or row[0] == "ready"
 
 
 def profile(db, brain, p):
@@ -101,58 +121,99 @@ def radar_rows(v, brain, pid, paths):
 
 def snapshot(v, raw, pid):
     brain, _, paths = v.scope(raw)
-    today = date.today().isoformat()
     with v.st.db() as db:
-        p = v.project(db, brain, pid)
-        cfg = profile(db, brain, p)
-        seen = db.execute(
-            "SELECT body FROM vh_seen WHERE brain=? AND project=?", (brain, pid)
-        ).fetchone()
-        cases = v.directions(db, brain, pid, today)
-        active = next(
-            (
-                dict(title=c["title"], due=c["due"])
-                for c in cases
-                if c.get("started") and not c.get("result") and not c.get("cancelled")
-            ),
-            None,
+        v.project(db, brain, pid)
+    radar = radar_rows(v, brain, pid, paths)
+    with v.st.db() as db:
+        db.execute("BEGIN")
+        return read_snapshot(v, db, brain, pid, radar)
+
+
+def topic_context(cfg):
+    return foresight.focus_id(
+        (cfg.get("anchor") or {}).get("id"),
+        "topic",
+        [cfg.get("goal"), cfg.get("asset"), cfg["target"]],
+    )
+
+
+def read_snapshot(v, db, brain, pid, radar):
+    today = date.today().isoformat()
+    p = v.project(db, brain, pid)
+    cfg = profile(db, brain, p)
+    seen = db.execute(
+        "SELECT body FROM vh_seen WHERE brain=? AND project=?", (brain, pid)
+    ).fetchone()
+    cases = v.directions(db, brain, pid, today)
+    active = next(
+        (
+            dict(title=c["title"], due=c["due"])
+            for c in cases
+            if c.get("started") and not c.get("result") and not c.get("cancelled")
+        ),
+        None,
+    )
+    completed = [
+        c
+        for c in cases
+        if (c.get("result") or c.get("cancelled")) and foresight.same_context(c, cfg, p)
+    ]
+    last = None
+    if completed:
+        c = max(completed, key=lambda x: (x.get("result") or x["cancelled"])["date"])
+        r = c.get("result")
+        last = dict(
+            case=c["id"],
+            hit=c["decision"]["state"].startswith("Đạt một lần"),
+            why=r["lesson"] if r else c["cancelled"]["reason"],
+            next=r["next"] if r else "Kiểm tra lại lý do đã dừng trước khi thử tiếp.",
         )
-        completed = [c for c in cases if c.get("result") or c.get("cancelled")]
-        last = None
-        if completed:
-            c = max(
-                completed, key=lambda x: (x.get("result") or x["cancelled"])["date"]
+    pains = db.execute(
+        """SELECT MIN(id) sample_id,MIN(task) task,COUNT(*) n,ROUND(SUM(minutes),2) minutes FROM vh_open_friction
+     WHERE brain=? AND project=? GROUP BY task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC,task_key""",
+        (brain, pid),
+    )
+    research = []
+    for row in db.execute(
+        """SELECT topic,body FROM vh_inbox JOIN vh_topic_context ON ticket=id
+           WHERE brain=? AND project=? AND status='approved' AND target=? AND context=? ORDER BY issued DESC LIMIT 10""",
+        (brain, pid, cfg["target"], topic_context(cfg)),
+    ):
+        research.append(
+            dict(
+                topic=row["topic"],
+                signals=[
+                    {**s, "publisher": direction.publisher(s["url"])}
+                    for s in json.loads(row["body"])
+                ],
             )
-            r = c.get("result")
-            last = dict(
-                hit=c["decision"]["state"].startswith("Đạt một lần"),
-                why=r["lesson"] if r else c["cancelled"]["reason"],
-                next=r["next"]
-                if r
-                else "Kiểm tra lại lý do đã dừng trước khi thử tiếp.",
-            )
-        pain = db.execute(
-            """SELECT MIN(task) task,COUNT(*) n,ROUND(SUM(minutes),2) minutes FROM vh_friction
-         WHERE brain=? AND project=? GROUP BY task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC LIMIT 1""",
+        )
+    money = v.values(db, brain).get(pid)
+    net = money["revenue"] + money["saved"] - money["cost"] if money else None
+    day = db.execute(
+        "SELECT availability,revision FROM vh_day WHERE brain=? AND project=?",
+        (brain, pid),
+    ).fetchone()
+    reviewed = [
+        r[0]
+        for r in db.execute(
+            "SELECT choice FROM vh_feedback WHERE brain=? AND project=? ORDER BY created DESC,rowid DESC",
             (brain, pid),
-        ).fetchone()
-        research = []
-        for row in db.execute(
-            "SELECT topic,body FROM vh_inbox WHERE brain=? AND project=? AND status='approved' AND target=? ORDER BY issued DESC LIMIT 10",
-            (brain, pid, cfg["target"]),
-        ):
-            research.append(
-                dict(
-                    topic=row["topic"],
-                    signals=[
-                        {**s, "publisher": direction.publisher(s["url"])}
-                        for s in json.loads(row["body"])
-                    ],
-                )
-            )
-        money = v.values(db, brain).get(pid)
-        net = money["revenue"] + money["saved"] - money["cost"] if money else None
+        )
+    ]
+    hidden = set(reviewed)
+    pain = next(
+        (
+            dict(row)
+            for row in pains
+            if foresight.focus_id(cfg, "pain", dict(row)) not in hidden
+        ),
+        None,
+    )
     return dict(
+        availability=day[0] if day else "ready",
+        revision=day[1] if day else 0,
+        reviewed=reviewed,
         schema=foresight.SCHEMA,
         seen=json.loads(seen[0]) if seen else {},
         research=research,
@@ -163,7 +224,7 @@ def snapshot(v, raw, pid):
         running=active,
         pain=dict(pain) if pain else None,
         net=net,
-        radar=radar_rows(v, brain, pid, paths),
+        radar=radar,
     )
 
 
@@ -188,12 +249,74 @@ def recent(db, brain, now):
     ).fetchone()[0]
 
 
+def batches(db, brain, pid):
+    groups = {}
+    for row in db.execute(
+        """SELECT id,batch,ref,before_min,after_min,setup,old_calls,new_calls,quality
+        FROM vh_pairs WHERE brain=? AND project=? AND void_reason='' ORDER BY created DESC,rowid DESC""",
+        (brain, pid),
+    ):
+        groups.setdefault(row["batch"], []).append(dict(row))
+    return [
+        dict(batch=k, rows=v, **foresight.compare_pairs(v)) for k, v in groups.items()
+    ]
+
+
+def feedback(db, brain, pid, snap, b, now):
+    if b.get("revision") != snap["revision"]:
+        raise ValueError("Phản hồi đã thay đổi. Tải lại dự án.")
+    verdict = direction.text(b, "verdict", 20)
+    mode = snap["availability"]
+    if verdict in ("time", "access", "ready"):
+        mode = verdict
+    elif verdict == "undo":
+        if not snap["reviewed"] or snap["reviewed"][0] != b.get("choice"):
+            raise ValueError("Không thể hoàn tác phản hồi này.")
+        for table in ("vh_feedback", "vh_resolved"):
+            db.execute(
+                f"DELETE FROM {table} WHERE brain=? AND project=? AND choice=?",
+                (brain, pid, b["choice"]),
+            )
+    else:
+        first = foresight.evaluate(snap)["actions"][0]
+        if not first.get("key") or first["key"] != b.get("choice"):
+            raise ValueError("Gợi ý đã thay đổi. Tải lại dự án.")
+        if verdict == "solved" and first["kind"] == "pain":
+            db.execute(
+                """INSERT INTO vh_resolved SELECT brain,project,id,? FROM vh_open_friction
+                WHERE brain=? AND project=? AND task_key=(SELECT task_key FROM vh_open_friction
+                WHERE brain=? AND project=? AND task=? LIMIT 1)""",
+                (first["key"], brain, pid, brain, pid, snap["pain"]["task"]),
+            )
+        elif verdict not in ("changed", "known", "skip"):
+            raise ValueError("Phản hồi không phù hợp.")
+        db.execute(
+            "INSERT INTO vh_feedback VALUES(?,?,?,?,?,?)",
+            (brain, pid, first["key"], first["kind"], verdict, now),
+        )
+    db.execute(
+        """INSERT INTO vh_day VALUES(?,?,?,1)
+        ON CONFLICT(brain,project) DO UPDATE SET availability=excluded.availability,revision=revision+1""",
+        (brain, pid, mode),
+    )
+    return {"ok": True}
+
+
 def action(v, raw, act, b):
-    brain, token, _ = v.scope(raw)
+    brain, token, paths = v.scope(raw)
     if b.get("scope") != token:
         raise ValueError("Brain đã đổi.")
     pid = direction.text(b, "project", 40)
     now = time.time()
+    if act == "vh_feedback":
+        with v.st.db() as db:
+            v.project(db, brain, pid)
+        radar = radar_rows(v, brain, pid, paths)
+        with v.st.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            return feedback(
+                db, brain, pid, read_snapshot(v, db, brain, pid, radar), b, now
+            )
     if act == "vh_seen":
         snap = snapshot(v, raw, pid)
         marker = foresight.marker(snap)
@@ -210,6 +333,14 @@ def action(v, raw, act, b):
         with v.st.db() as db:
             return dict(
                 snapshot=snap,
+                event=secrets.token_hex(12),
+                batches=batches(db, brain, pid),
+                feedback=dict(
+                    db.execute(
+                        "SELECT verdict,count(*) FROM vh_feedback WHERE brain=? AND project=? AND created>=? GROUP BY verdict",
+                        (brain, pid, now - 30 * 86400),
+                    )
+                ),
                 example=json.loads(
                     Path(__file__)
                     .with_name("THI-TRUONG-2026.json")
@@ -274,6 +405,7 @@ def action(v, raw, act, b):
                 not cfg["anchor"]
                 or cfg["changed"]
                 or target != cfg["target"]
+                or not available(db, brain, pid)
                 or p["state"] in ("hold", "done")
             ):
                 raise ValueError(
@@ -304,6 +436,9 @@ def action(v, raw, act, b):
                     digest(secret),
                     "waiting",
                 ),
+            )
+            db.execute(
+                "INSERT INTO vh_topic_context VALUES(?,?)", (uid, topic_context(cfg))
             )
             prompt = (
                 brief(topic, countries, target)

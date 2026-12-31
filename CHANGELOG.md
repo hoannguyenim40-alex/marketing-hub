@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.15.1
+
+- Bản thử nghiệm. Thẻ Hôm nay theo căn cứ Brain, phản hồi và điều kiện thực hiện. Không tự gọi agent.
+- Ghi nhanh việc lặp, đóng việc đã xử lý và đo 5 cặp công việc theo thời gian, chất lượng cùng số lượt AI.
+
 ## 1.15.0
 
 - Tự so sánh Radar theo thị trường và hai kỳ, hiển thị thay đổi từ lần xem trước.
