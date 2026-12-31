@@ -1,0 +1,21 @@
+[
+  {
+    "kind": "abroad", "market": "US", "published": "2026-11-19",
+    "url": "https://www.census.gov/retail/ecommerce.html",
+    "fact": "Census Bureau, báo cáo CB26-183 quý III/2026. Bán lẻ trực tuyến tăng nhanh hơn bán lẻ chung. Số liệu danh nghĩa, báo cáo có thể cập nhật.",
+    "series": "Doanh số thương mại điện tử bán lẻ đã điều chỉnh mùa vụ, quý III/2026 so với quý III/2025",
+    "change": 10.4
+  },
+  {
+    "kind": "abroad", "market": "GB", "published": "2026-12-18",
+    "url": "https://www.ons.gov.uk/businessindustryandtrade/retailindustry/bulletins/retailsales/november2026",
+    "fact": "ONS ghi nhận giá trị mua trực tuyến tại Great Britain tăng so với cùng kỳ. Giai đoạn khác báo cáo Mỹ, không gộp tỷ lệ.",
+    "series": "Giá trị mua trực tuyến của ba tháng kết thúc tháng 11/2026 so với cùng kỳ năm trước",
+    "change": 9.1
+  },
+  {
+    "kind": "local", "market": "VN", "published": "2026-11-09",
+    "url": "https://vnexpress.net/tiktok-shop-ap-sat-ngoi-vuong-thi-phan-cua-shopee-5142534.html",
+    "fact": "VnExpress dẫn YouNet ECI và Metric. Tăng trưởng khác nhau theo sàn và ngành hàng. Tổng doanh số sàn không chứng minh một kiểu video có thể tạo đơn cho sản phẩm đang xét."
+  }
+]

@@ -1,13 +1,11 @@
 {
- "version": "1.14.0",
- "sha256": "9b66bc1e71f5671771ccdaee6f268ed2790fb9b22ac64e7a0f0919a2432e9133",
+ "version": "1.15.0",
+ "sha256": "c266ef6933974fb8455fca5279b63d3e12ddac508ca8c1e1cdf8fffa71aa1fb0",
  "extension": "1.12.0",
  "extension_sha": "46a94bf7abbd61c39a74f371b3c14350ae4b0dae07230e044f841d3aa311a2b0",
  "changes": [
-  "Định hướng tương lai dựa trên bằng chứng quốc tế, thị trường đích và ghi nhớ Brain được chọn.",
-  "Thử có đối chiếu, lưu bài học, giao việc thủ công cho agent sẵn có và xuất JSON dùng độc lập.",
-  "Dự án, bản đồ liên kết và cơ hội phần mềm dựa trên dữ liệu đã có.",
-  "Ghi quyết định, xem trước và lưu vào Second Brain, đối soát giá trị và ngân sách AI cục bộ.",
-  "Không tự gọi AI, không đăng dữ liệu riêng tư; giữ extension 1.12.0."
+  "Tự so sánh Radar theo thị trường và hai kỳ, hiển thị thay đổi từ lần xem trước.",
+  "Chọn căn cứ Brain, giới hạn nguồn lực, nhận kết quả từ agent qua phiếu có duyệt.",
+  "Xuất hồ sơ và chạy quy tắc định hướng riêng bằng Python. Giữ extension 1.12.0."
  ]
 }

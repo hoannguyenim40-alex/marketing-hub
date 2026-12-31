@@ -1,5 +1,7 @@
 # Định hướng tương lai
 
+Quy trình gốc 1.14. Trong 1.15 xem thêm [hồ sơ Brain và gửi phiếu cho agent](TUONG-LAI.md).
+
 Mỗi dự án bắt đầu từ một vấn đề mình đã gặp. Bản ghi cuối cùng cần trả lời được vì sao nên thử, phải sửa gì cho phù hợp, khi nào dừng và điều gì đáng giữ lại.
 
 ## Đi từ Brain đến thử nghiệm

@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.15.0
+
+- Tự so sánh Radar theo thị trường và hai kỳ, hiển thị thay đổi từ lần xem trước.
+- Chọn căn cứ Brain, giới hạn nguồn lực, nhận kết quả từ agent qua phiếu có duyệt.
+- Xuất hồ sơ và chạy quy tắc định hướng riêng bằng Python. Giữ extension 1.12.0.
+
 ## 1.14.0
 
 - Định hướng tương lai dựa trên bằng chứng quốc tế, thị trường đích và ghi nhớ Brain được chọn.

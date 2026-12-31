@@ -18,11 +18,31 @@ async def test(temp):
     ctx.vault_root = str(brain)
     pl.register(ctx)
     errors = []
+    requests = []
 
     async def serve(route):
         req = route.request
         if "NEVER_SEND_THIS" in (req.post_data or ""):
             errors.append("Unexpected raw Brain file")
+        if req.url.startswith("https://test.invalid/agents?"):
+            return await route.fulfill(
+                json={"agents": [{"name": "Research", "slug": "test-research"}]}
+            )
+        if req.url == "https://test.invalid/reminders" and req.method == "POST":
+            import re
+
+            job = req.post_data_json
+            requests.append(job)
+            assert job["agent"] == "test-research" and job["brain"] == str(brain)
+            assert job["delay_min"] == 0 and "cron" not in job
+            assert "Asset A" not in job["text"] and "PRIVATE" not in job["text"]
+            ticket = re.search(r"ticket=([a-zA-Z0-9_-]{32})", job["text"])[1]
+            sources = json.dumps(pl.value.direction.SEED)
+            reply = await ctx.tools["mkt_future_submit"](
+                dict(ticket=ticket, sources=sources), ctx
+            )
+            assert json.loads(reply)["status"] == "review", reply
+            return await route.fulfill(json={"ok": True, "id": "test-task"})
         if not req.url.startswith("https://test.invalid/ext/marketing-hub/"):
             return await route.fulfill(json={})
         key = req.url.split("marketing-hub/")[1].split("?")[0]
@@ -205,12 +225,52 @@ async def test(temp):
                 and "Asset A" not in brief
                 and "PRIVATE" not in brief
             )
-            await h.get_by_text("Đề xuất hướng mới", exact=True).click()
+            assert not requests
+            profile = h.locator("#vhOutlook")
+            await profile.get_by_text(
+                "Chọn căn cứ và giới hạn của anh", exact=True
+            ).click()
+            await profile.locator("select[name=anchor]").select_option(index=1)
+            for k, v in [
+                ("boundary", "Không dùng dữ liệu riêng"),
+                ("cap", "100"),
+                ("hours", "5"),
+            ]:
+                await profile.locator("[name=" + k + "]").fill(v)
+            await profile.get_by_text("Lưu hồ sơ định hướng", exact=True).click()
+            await expect(profile).to_contain_text("Không dùng dữ liệu riêng")
+            await h.get_by_text(
+                "Chuẩn bị yêu cầu cho agent đang có", exact=True
+            ).click()
+            await h.get_by_placeholder("Chủ đề công khai cần kiểm chứng").fill(
+                "Public product"
+            )
+            await h.locator("[name=researchAgent]").select_option("test-research")
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            await h.get_by_text("Gửi một lần qua Javis", exact=True).click()
+            assert not requests
+            page.once("dialog", lambda dialog: dialog.accept())
+            await h.get_by_text("Gửi một lần qua Javis", exact=True).click()
+            await expect(profile).to_contain_text("Chờ kiểm chứng")
+            assert len(requests) == 1
+            assert (
+                await profile.get_by_text("Dùng cho hướng mới", exact=True).count() == 0
+            )
+            await profile.get_by_text("Duyệt nguồn", exact=True).click()
+            await profile.get_by_text("Dùng cho hướng mới", exact=True).click()
+            assert len(requests) == 1
+            print(
+                "PASS private context, explicit dispatch, one-use receipt, review before reuse"
+            )
+
             form = h.locator("form").filter(
                 has=page.get_by_role("button", name="Lưu hướng để đánh giá")
             )
             await form.locator("[name=anchor]").select_option(index=1)
-            await form.get_by_text("Xem mẫu nguồn mua sắm qua video").click()
+            assert (
+                json.loads(await form.locator("[name=sources]").input_value())
+                == pl.value.direction.signals(pl.value.direction.SEED,"VN","2026-12-31")
+            )
             from datetime import date
 
             src = json.loads(await form.locator("[name=sources]").input_value())
