@@ -22,10 +22,10 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 # Cài bản mới không khởi động lại Javis: bỏ bản cũ của hai module con khỏi bộ nhớ trước khi nạp.
-for _m in ("store", "sources", "content", "drive", "radar"):
+for _m in ("store", "sources", "content", "drive", "radar", "value"):
     sys.modules.pop(f"{__name__}.{_m}", None)
 
-from . import radar, content as content_mod, drive as drive_mod, sources, store as store_mod  # noqa: E402
+from . import value, radar, content as content_mod, drive as drive_mod, sources, store as store_mod  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OS = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")      # máy chạy Javis, có thể khác máy đang mở trang
@@ -378,6 +378,7 @@ def register(ctx):
     st = store_mod.Store(ctx.data_dir)
     ct = content_mod.Content(st)
     rd = radar.Radar(st)
+    vh = value.Value(st, rd)
 
     def create_jobs(args, brain, origin):
         srcs = args.get("sources") or []
@@ -1523,6 +1524,14 @@ def register(ctx):
         return dict(name=name, description=desc, handler=run,
                     schema={"type": "object", "properties": props, "required": list(required)}, **kw)
 
+    async def value_read(a,c):
+        try:
+            return UNTRUSTED + _dump(await asyncio.to_thread(vh.summary, str(_brain(c) or ""), a.get("project")))
+        except (OSError, ValueError, TypeError) as e:
+            return _dump({"error":str(e)[:240]})
+    ctx.register_tool(**tool(
+        "mkt_value", "Chỉ đọc dự án, giá trị, ngân sách ghi sổ và quyết định trong Brain đang làm việc. Không ghi Brain, không quét, không gọi AI hay xuất dữ liệu. Có project thì xem dự án.",
+        value_read, {"project":S}))
     ctx.register_tool(**tool(
         "mkt_radar", "Đọc nghiên cứu thị trường đã có trong Brain này. Không quét và không đăng. Không có project thì liệt kê, có project thì xem báo cáo.",
         lambda a,c: UNTRUSTED + _dump(rd.summary(str(_brain(c) or page_brain()), a.get("project"))),
@@ -1839,6 +1848,13 @@ def register(ctx):
             act, rid = str(b.get("action")), _int(b.get("id"), 0, 0, 10**9)
         except (ValueError, AttributeError) as e:
             return JSONResponse({"error": str(e)[:200]}, status_code=400)
+        if act.startswith("vh_"):
+            try:
+                return JSONResponse(await asyncio.to_thread(vh.action, act, b, page_brain()), headers={"Cache-Control": "no-store"})
+            except (TypeError, ValueError, OverflowError) as e:
+                return JSONResponse({"error":str(e)[:240]}, status_code=400)
+            except OSError:
+                return JSONResponse({"error":"Không đọc hoặc ghi được thư mục Brain."}, status_code=400)
         if act.startswith("rd_"):
             try:
                 return await asyncio.to_thread(rd.action, act, b, page_brain())

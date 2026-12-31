@@ -1,6 +1,6 @@
 # Marketing Hub cho Javis OS
 
-**Bản thử nghiệm 1.13.0** thêm mục Nghiên cứu trước bước chọn sản phẩm. Xem [hướng dẫn](marketing-hub/HUONG-DAN.md) và [kiểm thử](KIEM-THU-1.13.0.md). Bản cài và thông tin cập nhật nằm trong thư mục dist.
+**Bản 1.14.0 ứng viên phát hành** thêm mục Giá trị để quản lý dự án, cơ hội và kết quả. Xem [hướng dẫn 1.14](marketing-hub/GIA-TRI.md), [kiểm thử 1.14](KIEM-THU-1.14.0.md) và [hướng dẫn cũ](marketing-hub/HUONG-DAN.md). Bản cài và thông tin cập nhật nằm trong thư mục dist.
 
 Plugin marketing mạng xã hội cho Javis OS, dùng được trên macOS và Windows: nhập tên sản phẩm để nhận hướng nội dung và kịch bản cho video giấu mặt, cào bài viral từ 7 nền tảng bằng Chrome của chính bạn (chỉ đọc), rút insight, tìm khách tiềm năng, soạn và hẹn giờ bài Fanpage, trả lời bình luận, soạn câu trả lời tin nhắn của nick cá nhân, và làm lần lượt các việc đăng nhóm, trả lời, kết bạn, thả cảm xúc (Chrome chuẩn bị sẵn, chủ bấm nút cuối).
 
@@ -10,4 +10,4 @@ Plugin marketing mạng xã hội cho Javis OS, dùng được trên macOS và W
 - Thay đổi: [CHANGELOG.md](CHANGELOG.md)
 - Muốn sửa mã: [SUA-O-DAU.md](SUA-O-DAU.md)
 
-Phát hành bản mới: `python build.py 1.13.1 "Câu nói đã đổi gì"`, rồi đẩy lên nhánh `main`.
+Phát hành bản mới: `python build.py 1.14.1 "Câu nói đã đổi gì"`, rồi đẩy lên nhánh `main`.

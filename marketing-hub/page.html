@@ -60,10 +60,47 @@
   #rd h3 {margin:18px 0 6px}
   #rd .rdBig {font-size:25px;margin:7px 0}
   @media(max-width:780px){#rd .rdStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  #vh {--value-accent:light-dark(#155f68,#8ee1e6);overflow-wrap:anywhere}
+  #vh .vhLead {border-inline-start:5px solid var(--value-accent)}
+  #vh .vhHead {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  #vh .vhStats,#vh .vhGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:12px}
+  #vh .vhStats>div,#vh .vhCard {padding:14px;border-radius:10px;background:var(--soft);min-width:0}
+  #vh .vhStats strong {display:block;font-size:22px;color:var(--value-accent);font-variant-numeric:tabular-nums}
+  #vh .vhCard {border:1px solid var(--line);text-align:left}
+  #vh .vhCard[aria-pressed=true] {border:2px solid var(--value-accent)}
+  #vh .vhCard button {width:100%;justify-content:start}
+  #vh .vhBox {border-top:1px solid var(--line);padding:12px 0}
+  #vh .vhForm {margin-top:12px;display:grid;gap:8px}
+  #vh .vhForm label {display:grid;gap:3px}
+  #vh .vhForm :is(input,select,textarea),#vh button {max-width:100%;min-width:0}
+  #vh pre {white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:8px;max-height:360px;overflow:auto}
+  #vh .vhProgress {height:9px;accent-color:var(--value-accent);width:100%}
+  #vh .vhSubtle {font-size:13px;color:var(--muted)}
 </style>
 <div class="shell"><aside><h1>Marketing Hub</h1><nav role="tablist" id="tabs"></nav><div class="muted" id="extNow"></div><details id="nt"><summary>Ghi chỗ cần sửa</summary><form id="ntf"><textarea class="wide" name="text" rows="3" required aria-label="Chỗ cần sửa" placeholder="Ở mục này muốn đổi gì?"></textarea><button>Ghi lại</button></form></details></aside><main>
   <p id="msg" role="status" class="bad"></p>
   <section id="upCard" hidden></section>
+  <div data-tab="Giá trị" id="vh">
+    <section class="vhLead">
+      <div class="vhHead"><div><h2>Dự án và giá trị</h2><p id="vhBrain" class="muted">Chọn Brain để bắt đầu.</p></div><button id="vhRefresh" type="button">Tải lại</button></div>
+      <p class="muted">Kết nối công việc, nghiên cứu và quyết định. Số liệu cục bộ, chưa tự gọi AI hoặc ghi vào Brain.</p>
+      <p id="vhMessage" role="status" aria-live="polite"></p>
+      <div id="vhTotals" class="vhStats"></div>
+      <details id="vhCreate"><summary>Tạo dự án</summary><form id="vhNew" class="form">
+        <label class="f">Tên dự án<input name="name" required maxlength="120"></label>
+        <label class="f">Loại<select name="kind"><option value="marketing">Marketing</option><option value="software">Phần mềm</option><option value="business">Kinh doanh</option><option value="operations">Vận hành</option><option value="research">Nghiên cứu</option></select></label>
+        <label class="f">Mục tiêu đo được<textarea name="goal" required maxlength="500" rows="2"></textarea></label>
+        <label class="f">Lợi thế, tài sản hay kiến thức riêng<textarea name="asset" maxlength="500" rows="2"></textarea></label>
+        <button class="main">Tạo dự án</button>
+      </form></details>
+    </section>
+    <section><h2>Bản đồ dự án</h2><div id="vhMap" class="vhGrid"></div></section>
+    <div id="vhDetail"></div>
+    <section><h2>Ngân sách AI</h2><p class="muted">Theo Brain và tháng. Nhập số liệu từ nhà cung cấp, mỗi mốc một mã đối soát. Lượt, token và đồng được theo dõi riêng. Mục này cảnh báo ngân sách, không chặn các tác vụ AI cũ.</p>
+      <div class="bar"><label>Tháng<input type="month" id="vhMonth"></label></div>
+      <div id="vhQuota"></div>
+    </section>
+  </div>
   <div data-tab="Nghiên cứu" id="rd">
     <section>
       <div class="rdHead"><div><h2>Nghiên cứu thị trường</h2><p class="muted">So hai kỳ 7 ngày · Phân tích ngay trên máy · Không gọi AI</p></div>
@@ -197,10 +234,10 @@ const link = (url, text) => /^https:\/\//.test(url || "") ? el("a", { href: url,
 const nums = (i) => [["thích", i.likes], ["bình luận", i.comments], ["chia sẻ", i.shares], ["lượt xem", i.views]].filter(([, v]) => v != null).map(([k, v]) => `${v.toLocaleString("vi")} ${k}`).join(", ") || "không rõ số tương tác";
 
 const panels = [...document.querySelectorAll("[data-tab]")], TABS = {};
-const MENU = [["", ["Tổng quan"]], ["Nội dung", ["Nghiên cứu", "Hướng nội dung", "Cào bài viral", "Quét insight", "Kho bài"]], ["Tương tác", ["Đăng bài", "Bình luận", "Tin nhắn", "Khách tiềm năng", "Làm lần lượt"]], ["Theo dõi và sửa", ["Thống kê", "Chỉnh sửa", "Cài đặt"]]];
-let TAB = ""; function show(name) { TAB = name; if(name==="Nghiên cứu")queueMicrotask(()=>research()); panels.forEach((p) => { p.hidden = p.dataset.tab !== name; }); for (const [n, b] of Object.entries(TABS)) b.setAttribute("aria-selected", n === name); TABS[name].scrollIntoView({ block: "nearest", inline: "center" }); history.replaceState(null, "", "#" + encodeURIComponent(name)); }
+const MENU = [["", ["Tổng quan", "Giá trị"]], ["Nội dung", ["Nghiên cứu", "Hướng nội dung", "Cào bài viral", "Quét insight", "Kho bài"]], ["Tương tác", ["Đăng bài", "Bình luận", "Tin nhắn", "Khách tiềm năng", "Làm lần lượt"]], ["Theo dõi và sửa", ["Thống kê", "Chỉnh sửa", "Cài đặt"]]];
+let TAB = ""; function show(name) { TAB = name; if(name==="Giá trị")queueMicrotask(()=>valueDesk()); if(name==="Nghiên cứu")queueMicrotask(()=>research()); panels.forEach((p) => { p.hidden = p.dataset.tab !== name; }); for (const [n, b] of Object.entries(TABS)) b.setAttribute("aria-selected", n === name); TABS[name].scrollIntoView({ block: "nearest", inline: "center" }); history.replaceState(null, "", "#" + encodeURIComponent(name)); }
 for (const [title, names] of MENU) { if (title) $("tabs").append(el("span", { textContent: title })); for (const n of names) { const b = TABS[n] = btn(n, () => { show(n); scrollTo(0, 0); }), i = el("i"); b.setAttribute("role", "tab"); i.setAttribute("aria-hidden", "true"); b.append(i); $("tabs").append(b); } }
-const ICON = { "Nghiên cứu":"M3 19h18M5 16l5-6 4 3 6-9M15 4h5v5", "Tổng quan": "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "Hướng nội dung": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM15.500 8.500l-2 5-5 2 2-5z", "Cào bài viral": "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2.500-5 .3 1.500 1 2.300 2 2.500-.3-3 .1-6 1.500-8.500z", "Quét insight": "M17 10.500a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0zM15.500 15.500L20 20", "Kho bài": "M4 5h16v4H4zM5.500 9v10h13V9M10 13h4", "Đăng bài": "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3",
+const ICON = {"Giá trị":"M3 5h18v14H3zM7 10h10M7 14h5", "Nghiên cứu":"M3 19h18M5 16l5-6 4 3 6-9M15 4h5v5", "Tổng quan": "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "Hướng nội dung": "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM15.500 8.500l-2 5-5 2 2-5z", "Cào bài viral": "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2.500-5 .3 1.500 1 2.300 2 2.500-.3-3 .1-6 1.500-8.500z", "Quét insight": "M17 10.500a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0zM15.500 15.500L20 20", "Kho bài": "M4 5h16v4H4zM5.500 9v10h13V9M10 13h4", "Đăng bài": "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3",
   "Bình luận": "M4 5h16v11h-8l-4 4v-4H4z", "Tin nhắn": "M12 4c5 0 8.500 3.300 8.500 7.700S17 19.400 12 19.400c-.9 0-1.800-.1-2.600-.3L6 21v-3.200c-1.600-1.400-2.500-3.500-2.500-6.100C3.500 7.300 7 4 12 4zM7.500 13.500l3.200-3.300 2.600 2 3.200-2.900", "Khách tiềm năng": "M15.500 8a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0zM5 20c.5-4 3-6 7-6s6.500 2 7 6", "Làm lần lượt": "M4 6l1.500 1.500L8 5M4 12.500L5.500 14 8 11.500M4 19l1.500 1.500L8 18M12 6h8M12 12.500h8M12 19h8", "Thống kê": "M5 20v-7M12 20V5M19 20V10", "Chỉnh sửa": "M4 8h8M16 8h4M4 16h4M12 16h8M14 6v4M10 14v4", "Cài đặt": "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100" };
 Object.values(TABS).forEach((b, i) => { b.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 24 24" aria-hidden="true" style="--h:${(10 + i * 29) % 360}"><path d="${ICON[b.textContent]}"/></svg>`); });
 const badge = (n, v) => { TABS[n].lastChild.textContent = v || ""; };
@@ -608,7 +645,7 @@ function device(d, x) {
 function step(n, ok, title, ...body) { return el("div", { className: "step" + (ok ? " xong" : "") }, el("b", { textContent: ok ? "✓" : n }), el("div", {}, el("div", { textContent: title }), ...body)); }
 const shot = (name, alt) => el("img", { src: `/ext/marketing-hub/hinh/${name}.png`, alt, loading: "lazy" });
 function drawHub(d) {
-  drawExt(); if (DATA.brain_path !== drawHub.brain) { drawHub.brain = DATA.brain_path; agentsOf(DATA.brain_path); }
+  drawExt(); if (DATA.brain_path !== drawHub.brain) { drawHub.brain = DATA.brain_path; valueDesk.invalidate(); agentsOf(DATA.brain_path); }
   if (!d.fanpages && !drawHub.asked) { drawHub.asked = true; post("fanpages").then(() => load()); }
   // ---- các bước bắt đầu
   const nick = Object.values(d.login).some((v) => Object.values(v).some((p) => p.in != null)), pages = d.fanpages?.pages || [], must = [d.devices.length > 0, !!d.brain, nick, !d.no_apps], left = must.filter((x) => !x).length;
@@ -814,6 +851,138 @@ const research = (() => {
   $("rdRefresh").onclick=()=>update(null,true);
   $("rdSample").onclick=async()=>{try{const seq=++generation;const d=await api("rd_sample");if(seq===generation)render(d);}catch(e){err(e);}};
   return ()=>update(null,true);
+})();
+
+const valueDesk = (() => {
+  let d=null, pid="", generation=0, busy=false;
+  const info=(t,bad=false)=>{const n=$("vhMessage");n.textContent=t||"";n.className=bad?"bad":"muted";};
+  const txt=(t,cl="",tag="p")=>el(tag,{className:cl,textContent:String(t??"")});
+  const sub=t=>txt(t,"muted");
+  const title=t=>txt(t,"","h3");
+  const fmt=n=>Number(n||0).toLocaleString("vi-VN",{maximumFractionDigits:2});
+  const cash=n=>fmt(n)+" đ";
+  const label=(t,n)=>el("label",{},t,n);
+  const field=(name,t,value="",length=200)=>label(t,el("input",{type:"text",name,required:true,maxLength:length,value}));
+  const area=(name,t,value="",length=500,required=true)=>label(t,el("textarea",{name,rows:2,maxLength:length,required,value}));
+  const num=(name,t,value="",min=0)=>label(t,el("input",{type:"number",name,min,step:"any",required:true,value}));
+  const sel=(name,t,opts,value)=>{let s=el("select",{name,required:true},...opts.map(([v,k])=>new Option(k,v)));if(value!=null)s.value=value;return label(t,s);};
+  const day=(name,t,value)=>label(t,el("input",{name,type:"date",required:true,value}));
+  const detail=(name,...kids)=>el("details",{},el("summary",{textContent:name}),...kids);
+  const open=async()=>load();
+  function invalidate(){
+    ++generation;d=null;pid="";$("vhBrain").textContent="Đang chọn Brain";
+    for(const k of ["vhTotals","vhMap","vhDetail","vhQuota"])$(k).replaceChildren();
+    $("vhNew").reset();$("vhNew").querySelector("button").disabled=true;
+    if(TAB==="Giá trị")load();
+  }
+  open.invalidate=invalidate;
+  async function api(action,b={}) {
+    const r=await fetch("/ext/marketing-hub/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,scope:d?.scope,project:pid,...b})});
+    const x=await r.json();if(!r.ok||x.error)throw Error(x.error||"Không xử lý được");return x;
+  }
+  async function load(message="") {
+    const seq=++generation;info("");
+    try {
+      let x=await api("vh_dashboard",{month:$("vhMonth").value});
+      if(seq!==generation)return;
+      if(d && d.scope!==x.scope)pid="";
+      d=x;$("vhMonth").value=d.month;$("vhNew").querySelector("button").disabled=false;
+      if(!d.projects.some(p=>p.id===pid))pid=d.projects[0]?.id||"";
+      render();info(message);
+    }catch(e){if(seq===generation){d=null;pid="";$("vhNew").querySelector("button").disabled=true;$("vhBrain").textContent="Chưa có Brain hợp lệ";for(const k of ["vhTotals","vhMap","vhDetail","vhQuota"])$(k).replaceChildren();info(e.message,true);}}
+  }
+  async function submit(action,b={},f=null){
+    if(!d){info("Chọn Brain trong Tổng quan rồi tải lại.",true);return;}if(busy)return;
+    busy=true;const button=f?.querySelector("button[type=submit],button:not([type])");if(button)button.disabled=true;
+    try{const x=await api(action,b);if(action==="vh_create"){pid=x.id;f?.reset();}
+      await load(x.note?"Đã lưu "+x.note:"Đã lưu.");
+    }catch(e){info(e.message,true);}
+    finally{busy=false;if(button)button.disabled=false;}
+  }
+  function form(action,more,button,...children){
+    const f=el("form",{className:"vhForm"},...children,el("button",{type:"submit",textContent:button}));
+    f.onsubmit=e=>{e.preventDefault();submit(action,{...more,...Object.fromEntries(new FormData(f))},f);};return f;
+  }
+  const button=(t,action,b)=>btn(t,()=>submit(action,b));
+  function render(){
+    $("vhBrain").textContent="Brain · "+d.brain+" · Lưu trên máy Javis";
+    $("vhCreate").open=!d.projects.length;
+    let net=d.projects.reduce((n,p)=>n+p.net,0),hours=d.projects.reduce((n,p)=>n+p.hours,0),n=d.projects.reduce((n,p)=>n+p.n,0);
+    const stat=(v,l)=>el("div",{},txt(v,"","strong"),sub(l));
+    $("vhTotals").replaceChildren(stat(d.projects.length,"Dự án"),stat(n?cash(net):"Chưa đo","Giá trị ròng đã xác nhận"),stat(n?fmt(hours)+" giờ":"Chưa đo","Thời gian ròng tiết kiệm"),stat(fmt(d.ai_runs),"Bước AI Hướng nội dung đã nhận · lũy kế"));
+    const names=Object.fromEntries(d.projects.map(p=>[p.id,p.name]));
+    $("vhMap").replaceChildren(...(d.projects.length?d.projects.map(p=>{
+      const other=d.links.filter(l=>[l.a,l.b].includes(p.id));
+      const b=el("button",{type:"button",className:"vhCard",textContent:p.name,onclick:()=>{pid=p.id;renderProject();renderMapSelection();}});b.dataset.project=p.id;b.setAttribute("aria-pressed",String(p.id===pid));
+      return el("div",{className:"vhCard"},b,sub(d.kinds[p.kind]+" · "+d.states[p.state]),txt(p.goal),sub(p.n?cash(p.net)+" · "+fmt(p.hours)+" giờ":"Chưa đo giá trị"),...other.map(l=>sub("Liên kết với "+names[l.a===p.id?l.b:l.a]+" · "+l.reason)));
+    }):[sub("Tạo dự án đầu tiên. Có thể là kênh nội dung, phần mềm hoặc một quy trình kinh doanh.")]));
+    renderProject();renderQuota();
+  }
+  function renderMapSelection(){for(const e of $("vhMap").querySelectorAll("button[data-project]"))e.setAttribute("aria-pressed",String(e.dataset.project===pid));}
+  function renderProject(){
+    const p=d.projects.find(x=>x.id===pid), panel=$("vhDetail");if(!p){panel.replaceChildren();return;}
+    const names=Object.fromEntries(d.projects.map(p=>[p.id,p.name]));
+    const links=d.links.filter(l=>[l.a,l.b].includes(pid));
+    const refs=d.refs.filter(x=>x.project===pid);
+    const others=d.projects.filter(x=>x.id!==pid).map(x=>[x.id,x.name]);
+    const avail=(kind,arr)=>arr.filter(x=>!d.refs.some(r=>r.kind===kind&&r.ref===x.id)).map(x=>[x.id,x.name||x.product]);
+    const rd=avail("radar",d.research),ct=avail("content",d.scripts);
+    const sourceName=r=>(r.kind==="radar"?d.research:d.scripts).find(x=>x.id===r.ref)?.name||(r.kind==="content"?d.scripts.find(x=>x.id===r.ref)?.product:null)||r.ref;
+    const active=el("section",{},txt(p.name,"","h2"),sub(d.kinds[p.kind]+" · "+d.states[p.state]),txt(p.goal),p.asset?sub("Lợi thế riêng · "+p.asset):sub("Chưa ghi lợi thế"),
+      detail("Chỉnh mục tiêu hoặc trạng thái",form("vh_edit",{project:pid},"Lưu thay đổi",area("goal","Mục tiêu",p.goal),area("asset","Lợi thế",p.asset,500,false),sel("state","Trạng thái",Object.entries(d.states),p.state))),
+      detail("Liên kết dự án và nguồn",
+        ...links.map(l=>el("div",{className:"vhBox"},txt(names[l.a===pid?l.b:l.a]),sub(l.reason),button("Bỏ liên kết","vh_unlink",{project:pid,other:l.a===pid?l.b:l.a}))),
+        ...(others.length?[form("vh_link",{project:pid},"Liên kết dự án",sel("other","Dự án liên quan",others),field("reason","Cách hai dự án hỗ trợ nhau","",240))]:[sub("Tạo thêm dự án để liên kết.")]),
+        ...refs.map(r=>el("div",{className:"vhBox"},txt((r.kind==="radar"?"Nghiên cứu · ":"Hướng nội dung · ")+sourceName(r)),button("Bỏ gắn nguồn","vh_unbind",{project:pid,kind:r.kind,ref:r.ref}))),
+        ...(rd.length?[form("vh_source",{project:pid,kind:"radar"},"Gắn nghiên cứu",sel("ref","Nghiên cứu hiện có",rd))]:[]),
+        ...(ct.length?[form("vh_source",{project:pid,kind:"content"},"Gắn lượt hướng nội dung",sel("ref","Hướng nội dung hiện có",ct))]:[]),sub("Mỗi nguồn gắn một dự án. Dùng liên kết dự án để chia sẻ ngữ cảnh.")));
+    const mem=el("section",{},txt("Quyết định và Second Brain","","h2"),sub("Ghi cả lý do, bằng chứng và hành động tiếp theo. Không tự đọc kho tài liệu của anh."),
+      detail("Ghi quyết định hoặc bài học",form("vh_note",{project:pid},"Lưu ghi nhớ",sel("kind","Loại",Object.entries(d.note_kinds)),field("title","Điều cần nhớ","",180),area("reason","Lý do và điều kiện", "",800),area("evidence","Mã hoặc căn cứ kiểm chứng","",400),area("next","Việc tiếp theo hoặc điều kiện xét lại","",400))),
+      ...d.notes.filter(x=>x.project===pid).map(n=>el("div",{className:"vhBox"},txt(d.note_kinds[n.kind]+" · "+n.title,"","strong"),txt(n.reason),sub("Căn cứ · "+n.evidence),sub("Tiếp theo · "+n.next))),
+      sub("Hiện tối đa 100 ghi nhớ mới nhất của Brain."),btn("Xem trước ghi chú Brain",()=>preview(p.id)));
+    const oppBox=el("div",{className:"vhBox"},sub("Đọc nghiên cứu đã gắn và nhật ký việc lặp. Không quét mới, không gọi AI."));
+    const opp=el("section",{},txt("Cơ hội và nhu cầu phần mềm","","h2"),
+      btn("Đánh giá từ dữ liệu đã có",()=>opportunities(p.id,oppBox)),oppBox,
+      detail("Ghi một việc gây tốn thời gian",form("vh_friction",{project:pid},"Ghi lần xảy ra",field("task","Tên việc (giữ cùng tên khi lặp)","",160),field("event","Mã lần xảy ra duy nhất","",140),num("minutes","Số phút thực tế","",0.01),area("evidence","Căn cứ quan sát","",400))),
+      ...d.friction.filter(x=>x.project===pid).map(x=>el("div",{className:"vhBox"},txt("Đề xuất khảo sát tự động hóa · "+x.task,"","strong"),sub(x.n+" lần · "+fmt(x.minutes)+" phút đã ghi. Chưa suy ra thời gian tương lai."),detail("Lập đề xuất phần mềm",form("vh_note",{project:pid,kind:"software"},"Lưu đề xuất",field("title","Tên đề xuất","Tự động hóa "+x.task,180),area("reason","Vấn đề và phạm vi",x.task+" · "+x.n+" lần lặp, "+fmt(x.minutes)+" phút thực tế",800),area("evidence","Mã hoặc căn cứ kiểm chứng","",400),area("next","Thử nghiệm nhỏ và tiêu chí đạt","Đo thời gian trước và sau trên cùng quy trình; kiểm tra độ chính xác và chi phí.",400))))));
+    const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);const today=new Date();
+    const ds=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,"0"),String(x.getDate()).padStart(2,"0")].join("-");
+    const val=el("section",{},txt("Giá trị thực tế","","h2"),
+      p.n?txt(cash(p.net)+" ròng · "+fmt(p.hours)+" giờ ròng · "+p.n+" kỳ đã xác nhận","big"):sub("Chưa có kỳ đã xác nhận."),
+      sub("Giá trị ròng = thu tăng thêm + tiền tránh chi - chi phí phát sinh. Giờ tiết kiệm ròng ghi riêng, có thể âm. Không cộng ước lượng hoặc đếm lại tiền đã ghi ở mục khác."),
+      detail("Ghi một kỳ đo",form("vh_measure",{project:pid},"Lưu kết quả",field("work","Mã công việc duy nhất trên toàn Brain","",150),day("begin","Từ ngày (bao gồm)",ds(yesterday)),day("end","Đến ngày (không bao gồm)",ds(today)),num("revenue","Thu tăng thêm đã đối chiếu (đ)",0),num("saved","Tiền thực sự tránh chi (đ)",0),num("cost","Chi phí phát sinh (đ)",0),num("hours","Giờ tiết kiệm ròng",0,-100000),area("evidence","Chứng từ hoặc phương pháp đối chiếu","",500),label("Đã xác nhận số liệu",el("input",{name:"confirmed",type:"checkbox"})))),
+      ...d.measures.filter(x=>x.project===pid).map(x=>el("div",{className:"vhBox"},txt(x.work+" · "+x.begin+" → "+x.end,"","strong"),sub(x.void_reason?"Đã hủy · "+x.void_reason:x.confirmed?"Đã xác nhận":"Ước lượng, chưa cộng"),txt(cash(x.revenue+x.saved-x.cost)+" · "+fmt(x.hours)+" giờ"),sub(x.evidence),
+        ...(!x.void_reason?[detail("Hủy bản ghi sai",form("vh_void",{kind:"measure",record:x.id},"Hủy số liệu",field("reason","Lý do hủy","",300)))]:[]))));
+    panel.replaceChildren(active,mem,opp,val);
+  }
+  async function opportunities(project,box){
+    try {const x=await api("vh_opportunities",{project});if(pid!==project||!box.isConnected)return;
+      box.replaceChildren(...(x.market.length?x.market.map(r=>el("div",{className:"vhBox"},txt(r.title+" · "+r.decision,"","strong"),txt(r.why),sub(r.samples+" quan sát · "+r.channels+" kênh"),...r.caution.map(sub),...r.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video")),detail("Ghi thành cơ hội",form("vh_note",{project,kind:"opportunity"},"Lưu cơ hội",field("title","Tên cơ hội",r.title,180),area("reason","Giả thuyết cần kiểm chứng",r.why,800),area("evidence","Nguồn và căn cứ",r.source,400),area("next","Thử nghiệm nhỏ và tiêu chí đạt","",400))))):[sub("Chưa gắn một nghiên cứu đã có.")]));}
+    catch(e){info(e.message,true);}
+  }
+  async function preview(project){
+    try{const p=await api("vh_preview",{project});if(pid!==project)return;
+      const section=el("section",{},title("Xem trước ghi chú"),sub("Chỉ lưu đoạn bên dưới vào thư mục Marketing Hub - Tri thuc của Brain. Nếu Brain đồng bộ Git, ghi chú có thể được đồng bộ theo cài đặt Javis. Không giữ bản ghi trùng hoặc ghi đè."),el("pre",{textContent:p.text}),button("Xác nhận lưu vào Brain","vh_export",{project,digest:p.digest}),btn("Đóng",()=>section.remove()));
+      $("vhDetail").prepend(section);
+    }catch(e){info(e.message,true);}
+  }
+  function renderQuota(){
+    const box=$("vhQuota"),opts=Object.entries(d.providers),units=Object.entries(d.units),m=d.month;
+    const choices=[["","Không gắn dự án"],...d.projects.map(p=>[p.id,p.name])];
+    const base=()=>[sel("provider","Nhà cung cấp",opts),sel("unit","Đơn vị",units)];
+    const usageProject=sel("project","Dự án",choices,pid);usageProject.querySelector("select").required=false;
+    const check=form("vh_check_budget",{month:m},"Kiểm tra trước khi dùng AI",...base(),num("amount","Lượng dự kiến","",0.000001));
+    const checkResult=el("p",{className:"muted",role:"status"});
+    check.onsubmit=async e=>{e.preventDefault();try{let r=await api("vh_check_budget",{month:m,...Object.fromEntries(new FormData(check))});checkResult.textContent=r.allowed==null?"Chưa có ngân sách cho đơn vị này.":r.allowed?"Trong ngân sách đã ghi.":"Vượt ngân sách. Nên dừng hoặc giảm tác vụ.";}catch(e){checkResult.textContent=e.message;}};
+    box.replaceChildren(...(d.quotas.length?d.quotas.map(q=>el("div",{className:"vhBox"},txt(d.providers[q.provider]+" · "+d.units[q.unit],"","strong"),txt(fmt(q.used)+" / "+(q.cap===null?"chưa đặt trần":fmt(q.cap))),...(q.cap===null?[]:[el("progress",{value:Math.min(q.used,q.cap),max:q.cap,className:"vhProgress"}),txt(q.remaining<0?"Vượt "+fmt(-q.remaining):"Còn "+fmt(q.remaining),q.remaining<0?"bad":"muted")]))):[sub("Chưa có số đối soát hoặc ngân sách tháng.")]),
+      detail("Đặt ngân sách tháng",form("vh_budget",{month:m},"Lưu ngân sách",...base(),num("amount","Ngân sách","",0.000001))),
+      detail("Ghi lượng đã sử dụng",form("vh_usage",{month:m},"Ghi đối soát",...base(),usageProject,num("amount","Lượng phát sinh (không nhập tổng lũy kế)","",0.000001),field("ref","Mã kỳ/mốc đối soát duy nhất","",200))),
+      detail("Kiểm tra dự kiến",check,checkResult),
+      ...d.usage.map(x=>el("div",{className:"vhBox"},txt(d.providers[x.provider]+" · "+fmt(x.amount)+" "+d.units[x.unit]),sub(x.ref+(x.void_reason?" · Đã hủy: "+x.void_reason:"")), ...(!x.void_reason?[detail("Hủy đối soát sai",form("vh_void",{kind:"usage",record:x.id},"Hủy",field("reason","Lý do","",300)))]:[]))));
+  }
+  $("vhNew").onsubmit=e=>{e.preventDefault();submit("vh_create",Object.fromEntries(new FormData(e.currentTarget)),e.currentTarget);};
+  $("vhRefresh").onclick=()=>load();$("vhMonth").onchange=()=>load();
+  return open;
 })();
 
 tell("hello"); setInterval(() => document.hidden || tell("hello"), 5000);

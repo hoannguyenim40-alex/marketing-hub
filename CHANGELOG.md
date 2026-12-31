@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.14.0
+
+- Dự án, bản đồ liên kết và cơ hội phần mềm dựa trên dữ liệu đã có.
+- Ghi quyết định, xem trước và lưu vào Second Brain, đối soát giá trị và ngân sách AI cục bộ.
+- Không tự gọi AI, không đăng dữ liệu riêng tư; giữ extension 1.12.0.
+
 ## 1.13.0
 
 - Nghiên cứu thị trường theo chủ đề, đo tốc độ và mức lặp, tìm câu hỏi, phản biện, ghi và đối chiếu dự báo ngay trên máy.

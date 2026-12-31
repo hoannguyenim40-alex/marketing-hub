@@ -1,0 +1,705 @@
+"""Private local decision and value register. No external calls, schedules or AI."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import secrets
+import time
+from datetime import date
+from pathlib import Path
+
+from .radar import norm, number
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS vh_projects(
+ id TEXT PRIMARY KEY, brain TEXT NOT NULL, name TEXT NOT NULL, name_key TEXT NOT NULL,
+ kind TEXT NOT NULL, goal TEXT NOT NULL, asset TEXT NOT NULL, state TEXT NOT NULL,
+ created REAL NOT NULL, UNIQUE(brain,name_key));
+CREATE TABLE IF NOT EXISTS vh_links(
+ brain TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, reason TEXT NOT NULL,
+ PRIMARY KEY(brain,a,b));
+CREATE TABLE IF NOT EXISTS vh_sources(
+ brain TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL,
+ PRIMARY KEY(brain,kind,ref));
+CREATE TABLE IF NOT EXISTS vh_notes(
+ id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL,
+ title TEXT NOT NULL, reason TEXT NOT NULL, evidence TEXT NOT NULL, next TEXT NOT NULL,
+ created REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS vh_notes_scope ON vh_notes(brain,project,created);
+CREATE TABLE IF NOT EXISTS vh_friction(
+ id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, task TEXT NOT NULL,
+ task_key TEXT NOT NULL, event TEXT NOT NULL, minutes REAL NOT NULL, evidence TEXT NOT NULL,
+ created REAL NOT NULL, UNIQUE(brain,project,event));
+CREATE TABLE IF NOT EXISTS vh_measures(
+ id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, work TEXT NOT NULL,
+ begin TEXT NOT NULL, end TEXT NOT NULL, revenue REAL NOT NULL, saved REAL NOT NULL,
+ cost REAL NOT NULL, hours REAL NOT NULL, evidence TEXT NOT NULL, confirmed INTEGER NOT NULL,
+ void_reason TEXT NOT NULL DEFAULT '', created REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS vh_measures_scope ON vh_measures(brain,project,begin,end);
+CREATE TABLE IF NOT EXISTS vh_budget(
+ brain TEXT NOT NULL, month TEXT NOT NULL, provider TEXT NOT NULL, unit TEXT NOT NULL,
+ cap REAL NOT NULL, PRIMARY KEY(brain,month,provider,unit));
+CREATE TABLE IF NOT EXISTS vh_usage(
+ id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, month TEXT NOT NULL,
+ provider TEXT NOT NULL, unit TEXT NOT NULL, amount REAL NOT NULL, ref TEXT NOT NULL,
+ void_reason TEXT NOT NULL DEFAULT '', created REAL NOT NULL, UNIQUE(brain,month,provider,unit,ref));
+CREATE INDEX IF NOT EXISTS vh_usage_scope ON vh_usage(brain,month,provider,unit);
+"""
+KINDS = {
+    "marketing": "Marketing",
+    "software": "Phần mềm",
+    "business": "Kinh doanh",
+    "operations": "Vận hành",
+    "research": "Nghiên cứu",
+}
+STATES = {
+    "idea": "Ý tưởng",
+    "active": "Đang làm",
+    "hold": "Tạm dừng",
+    "done": "Hoàn thành",
+}
+NOTES = {
+    "strategy": "Chiến lược",
+    "asset": "Lợi thế riêng",
+    "decision": "Quyết định",
+    "lesson": "Bài học",
+    "opportunity": "Cơ hội",
+    "software": "Nhu cầu phần mềm",
+}
+PROVIDERS = {
+    "codex": "Codex",
+    "claude": "Claude",
+    "antigravity": "Antigravity",
+    "other": "AI khác",
+}
+UNITS = {"calls": "Lượt", "tokens": "Token", "vnd": "Đồng"}
+MAX_PROJECTS = 100
+
+
+def field(b, key, limit, required=True):
+    raw = b.get(key, "")
+    if not isinstance(raw, str):
+        raise ValueError("Trường chữ không hợp lệ.")
+    s = re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+", " ", raw).strip()
+    if len(s) > limit or (required and not s):
+        raise ValueError("Kiểm tra nội dung trường " + key)
+    return s
+
+
+def choice(b, name, choices):
+    value = b.get(name)
+    if not isinstance(value, str) or value not in choices:
+        raise ValueError("Chọn giá trị hợp lệ cho " + name)
+    return value
+
+
+def day(b, key):
+    s = field(b, key, 10)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        raise ValueError("Ngày theo định dạng YYYY-MM-DD.")
+    return date.fromisoformat(s)
+
+
+def month(b):
+    s = field(b, "month", 7)
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", s) or s[:4] < "2000":
+        raise ValueError("Chọn tháng hợp lệ.")
+    return s
+
+
+def num(b, key, hi=1e12, lo=0):
+    if isinstance(b.get(key), bool):
+        raise ValueError("Cần số liệu.")
+    return number(b, key, hi, lo)
+
+
+def now_month():
+    return date.today().strftime("%Y-%m")
+
+
+def identity(root):
+    """Only server-selected Brain paths, never a request path."""
+    if not root:
+        raise ValueError("Chọn Brain trong Cài đặt trước.")
+    p = Path(root)
+    if not p.is_absolute() or not p.is_dir():
+        raise ValueError("Brain chưa có thư mục hợp lệ trên máy Javis.")
+    p = p.resolve(strict=True)
+    return str(p), hashlib.sha256(os.fsencode(p)).hexdigest()[:32]
+
+
+def slug():
+    return "vh-" + secrets.token_hex(12)
+
+
+class Value:
+    def __init__(self, st, rd):
+        self.st, self.rd = st, rd
+        with st.db() as db:
+            db.executescript(SCHEMA)
+
+    def project(self, db, brain, pid):
+        row = db.execute(
+            "SELECT * FROM vh_projects WHERE brain=? AND id=?", (brain, pid)
+        ).fetchone()
+        if not row:
+            raise ValueError("Dự án không thuộc Brain đang chọn.")
+        return dict(row)
+
+    def scope(self, raw):
+        root, token = identity(raw)
+        # Preserve exact legacy Brain identity for sources on all platforms.
+        return root, token, tuple(dict.fromkeys((str(raw), root)))
+
+    def legacy(self, db, paths):
+        wild = ",".join("?" for _ in paths)
+        rd = db.execute(
+            f"SELECT id,name,platform,market FROM rd_projects WHERE brain IN ({wild}) ORDER BY created DESC LIMIT 100",
+            paths,
+        )
+        rd = [dict(x) for x in rd]
+        ct = db.execute(
+            f"SELECT id,product,sku,stage,ai_runs FROM content_runs WHERE brain IN ({wild}) ORDER BY created DESC LIMIT 100",
+            paths,
+        )
+        ct = [dict(x) for x in ct]
+        count = db.execute(
+            f"SELECT COALESCE(SUM(ai_runs),0) FROM content_runs WHERE brain IN ({wild})",
+            paths,
+        ).fetchone()[0]
+        return rd, ct, count
+
+    def values(self, db, brain):
+        rows = db.execute(
+            """SELECT project,COUNT(*) n,SUM(revenue) revenue,SUM(saved) saved,SUM(cost) cost,SUM(hours) hours
+          FROM vh_measures WHERE brain=? AND confirmed=1 AND void_reason='' GROUP BY project""",
+            (brain,),
+        )
+        return {
+            r["project"]: {k: r[k] for k in ("n", "revenue", "saved", "cost", "hours")}
+            for r in rows
+        }
+
+    def quotas(self, db, brain, m):
+        budgets = {
+            (r["provider"], r["unit"]): r["cap"]
+            for r in db.execute(
+                "SELECT * FROM vh_budget WHERE brain=? AND month=?", (brain, m)
+            )
+        }
+        usage = {
+            (r["provider"], r["unit"]): r["used"]
+            for r in db.execute(
+                """SELECT provider,unit,SUM(amount) used FROM vh_usage WHERE brain=? AND month=? AND void_reason=''
+            GROUP BY provider,unit""",
+                (brain, m),
+            )
+        }
+        return [
+            dict(
+                provider=p,
+                unit=u,
+                cap=budgets.get((p, u)),
+                used=usage.get((p, u), 0),
+                remaining=round(budgets[p, u] - usage.get((p, u), 0), 6)
+                if (p, u) in budgets
+                else None,
+            )
+            for p, u in sorted(budgets.keys() | usage.keys())
+        ]
+
+    def dashboard(self, raw, m=None):
+        brain, token, paths = self.scope(raw)
+        m = m or now_month()
+        with self.st.db() as db:
+            projects = [
+                dict(x)
+                for x in db.execute(
+                    "SELECT id,name,kind,goal,asset,state FROM vh_projects WHERE brain=? ORDER BY created DESC",
+                    (brain,),
+                )
+            ]
+            links = [
+                dict(x)
+                for x in db.execute(
+                    "SELECT a,b,reason FROM vh_links WHERE brain=?", (brain,)
+                )
+            ]
+            refs = [
+                dict(x)
+                for x in db.execute(
+                    "SELECT project,kind,ref FROM vh_sources WHERE brain=?", (brain,)
+                )
+            ]
+            rd, ct, calls = self.legacy(db, paths)
+            money = self.values(db, brain)
+            friction = [
+                dict(x)
+                for x in db.execute(
+                    """SELECT project,MIN(task) task,COUNT(*) n,ROUND(SUM(minutes),2) minutes
+                FROM vh_friction WHERE brain=? GROUP BY project,task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC LIMIT 20""",
+                    (brain,),
+                )
+            ]
+            quotas = self.quotas(db, brain, m)
+            notes = [
+                dict(x)
+                for x in db.execute(
+                    "SELECT id,project,kind,title,reason,evidence,next,created FROM vh_notes WHERE brain=? ORDER BY created DESC,id DESC LIMIT 100",
+                    (brain,),
+                )
+            ]
+            measures = [
+                dict(x)
+                for x in db.execute(
+                    """SELECT id,project,work,begin,end,revenue,saved,cost,hours,evidence,confirmed,void_reason
+                FROM vh_measures WHERE brain=? ORDER BY created DESC LIMIT 100""",
+                    (brain,),
+                )
+            ]
+            usage = [
+                dict(x)
+                for x in db.execute(
+                    """SELECT id,project,provider,unit,amount,ref,void_reason FROM vh_usage
+                WHERE brain=? AND month=? ORDER BY created DESC LIMIT 100""",
+                    (brain, m),
+                )
+            ]
+        for p in projects:
+            p.update(money.get(p["id"], dict(n=0, revenue=0, saved=0, cost=0, hours=0)))
+            p["net"] = round(p["revenue"] + p["saved"] - p["cost"], 2)
+        return dict(
+            brain=Path(brain).name,
+            scope=token,
+            projects=projects,
+            links=links,
+            refs=refs,
+            research=rd,
+            scripts=ct,
+            ai_runs=calls,
+            friction=friction,
+            notes=notes,
+            measures=measures,
+            month=m,
+            quotas=quotas,
+            usage=usage,
+            providers=PROVIDERS,
+            units=UNITS,
+            kinds=KINDS,
+            states=STATES,
+            note_kinds=NOTES,
+        )
+
+    def opportunities(self, raw, pid):
+        brain, _, paths = self.scope(raw)
+        with self.st.db() as db:
+            self.project(db, brain, pid)
+            sources = [
+                dict(r)
+                for r in db.execute(
+                    "SELECT kind,ref FROM vh_sources WHERE brain=? AND project=?",
+                    (brain, pid),
+                )
+            ]
+            rr, _, _ = self.legacy(db, paths)
+            lookup = {r["id"]: r for r in rr}
+            pains = [
+                dict(r)
+                for r in db.execute(
+                    """SELECT MIN(task) task,COUNT(*) n,ROUND(SUM(minutes),2) minutes
+                  FROM vh_friction WHERE brain=? AND project=? GROUP BY task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC LIMIT 10""",
+                    (brain, pid),
+                )
+            ]
+        out = []
+        for s in sources:
+            if s["kind"] != "radar" or s["ref"] not in lookup:
+                continue
+            row = self.st.one(
+                "SELECT id,brain FROM rd_projects WHERE id=?", (s["ref"],)
+            )
+            if not row or row["brain"] not in paths:
+                continue
+            report = self.rd.report(self.rd.project(row["brain"], row["id"]))[
+                "analysis"
+            ]
+            out.append(
+                dict(
+                    source=s["ref"],
+                    title=lookup[s["ref"]]["name"],
+                    decision=report["decision"],
+                    why=report["why"],
+                    caution=report["caution"],
+                    samples=report["samples"],
+                    channels=report["channels"],
+                    gaps=[
+                        {k: q[k] for k in ("question", "videos", "url")}
+                        for q in report["gaps"][:3]
+                    ],
+                )
+            )
+        return {"market": out, "software": pains}
+
+    def project_notes(self, raw, pid):
+        brain, _, _ = self.scope(raw)
+        return self.st.rows(
+            "SELECT id,project,kind,title,reason,evidence,next,created FROM vh_notes WHERE brain=? AND project=? ORDER BY created DESC,id DESC LIMIT 8",
+            (brain, pid),
+        )
+
+    def summary(self, raw, pid=None):
+        """Explicit tool call in the active Brain. No bulk raw data, no writes."""
+        d = self.dashboard(raw)
+        if not pid:
+            return {
+                "brain": d["brain"],
+                "projects": [
+                    {
+                        k: p[k]
+                        for k in ("id", "name", "kind", "state", "net", "hours", "n")
+                    }
+                    for p in d["projects"][:30]
+                ],
+                "ai_runs": d["ai_runs"],
+                "quotas": d["quotas"],
+            }
+        p = next((p for p in d["projects"] if p["id"] == pid), None)
+        if not p:
+            return {"error": "Dự án không thuộc Brain đang chọn."}
+        return dict(
+            project=p,
+            notes=self.project_notes(raw, pid),
+            links=[l for l in d["links"] if pid in (l["a"], l["b"])][:12],
+            opportunities=self.opportunities(raw, pid),
+        )
+
+    def preview(self, raw, pid):
+        """Explicit export only: Markdown from our own approved project data, no arbitrary file reads."""
+        data = self.dashboard(raw)
+        p = next((x for x in data["projects"] if x["id"] == pid), None)
+        if not p:
+            raise ValueError("Dự án không thuộc Brain đang chọn.")
+        # Avoid including raw evidence references, links, and ledger data in Brain exports.
+        text = (
+            f"# Marketing Hub · {p['name']}\n\n"
+            f"> Bản ghi dự án do chủ Brain chọn lưu. Các nhận định cần kiểm chứng.\n\n"
+            f"- Mục tiêu: {p['goal']}\n- Lợi thế: {p['asset']}\n- Trạng thái: {STATES[p['state']]}\n"
+            f"- Số kỳ đo đã xác nhận: {p['n']}\n\n## Quyết định và bài học gần nhất\n"
+        )
+        for n in self.project_notes(raw, pid):
+            text += f"\n- {NOTES[n['kind']]} · {n['title']}\n  - Lý do: {n['reason']}\n  - Việc tiếp: {n['next']}\n"
+        text += (
+            "\nNguồn chi tiết và số liệu kinh tế vẫn trong kho cục bộ Marketing Hub.\n"
+        )
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        return {"text": text, "digest": digest, "filename": f"{pid}-{digest[:16]}.md"}
+
+    def export(self, raw, b):
+        pid = field(b, "project", 40)
+        p = self.preview(raw, pid)
+        if b.get("digest") != p["digest"]:
+            raise ValueError("Bản xem trước đã đổi. Xem lại trước khi lưu.")
+        root, _, _ = self.scope(raw)
+        target = Path(root) / "Marketing Hub - Tri thuc"
+        # Refuse symlinks, including Windows junctions where Python supports them.
+        if target.is_symlink() or getattr(target, "is_junction", lambda: False)():
+            raise ValueError("Thư mục ghi chú là liên kết. Không ghi ra ngoài Brain.")
+        target.mkdir(exist_ok=True)
+        if target.resolve().parent != Path(root) or not target.is_dir():
+            raise ValueError("Thư mục ghi chú không nằm trong Brain.")
+        path = target / p["filename"]
+        try:
+            # Exclusive creation: never overwrite existing Brain notes or follow a final symlink.
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if (
+                os.name == "posix"
+                and hasattr(os, "O_NOFOLLOW")
+                and hasattr(os, "O_DIRECTORY")
+            ):
+                # Pin the directory descriptor, so a concurrent symlink swap cannot redirect the write.
+                parent = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                try:
+                    folder = os.open(
+                        target.name,
+                        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                        dir_fd=parent,
+                    )
+                    try:
+                        fd = os.open(
+                            path.name, flags | os.O_NOFOLLOW, 0o600, dir_fd=folder
+                        )
+                    finally:
+                        os.close(folder)
+                finally:
+                    os.close(parent)
+            else:
+                fd = os.open(path, flags, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(p["text"])
+        except FileExistsError:
+            raise ValueError(
+                "Ghi chú cùng phiên bản đã tồn tại. Không ghi đè."
+            ) from None
+        return {"ok": True, "note": "Marketing Hub - Tri thuc/" + p["filename"]}
+
+    def action(self, action, b, raw):
+        brain, token, paths = self.scope(raw)
+        if action == "vh_dashboard":
+            return self.dashboard(raw, month(b) if b.get("month") else None)
+        if token != b.get("scope"):
+            raise ValueError("Brain đã đổi. Tải lại mục Giá trị trước khi thao tác.")
+        if action == "vh_opportunities":
+            return self.opportunities(raw, field(b, "project", 40))
+        if action == "vh_preview":
+            return self.preview(raw, field(b, "project", 40))
+        if action == "vh_export":
+            return self.export(raw, b)
+        pid = b.get("project")
+        ident = slug()
+        now = time.time()
+        with self.st.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if action == "vh_create":
+                if (
+                    db.execute(
+                        "SELECT COUNT(*) FROM vh_projects WHERE brain=?", (brain,)
+                    ).fetchone()[0]
+                    >= MAX_PROJECTS
+                ):
+                    raise ValueError("Brain đã có 100 dự án.")
+                name = field(b, "name", 120)
+                key = norm(name)
+                if (
+                    not key
+                    or db.execute(
+                        "SELECT 1 FROM vh_projects WHERE brain=? AND name_key=?",
+                        (brain, key),
+                    ).fetchone()
+                ):
+                    raise ValueError("Tên dự án đã có hoặc không hợp lệ.")
+                db.execute(
+                    "INSERT INTO vh_projects VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        ident,
+                        brain,
+                        name,
+                        key,
+                        choice(b, "kind", KINDS),
+                        field(b, "goal", 500),
+                        field(b, "asset", 500, False),
+                        "idea",
+                        now,
+                    ),
+                )
+                return {"ok": True, "id": ident}
+            if action in ("vh_budget", "vh_usage", "vh_check_budget"):
+                m, p, u = (
+                    month(b),
+                    choice(b, "provider", PROVIDERS),
+                    choice(b, "unit", UNITS),
+                )
+                amount = num(b, "amount", 1e12, 0.000001)
+                if u in ("calls", "tokens") and not amount.is_integer():
+                    raise ValueError("Lượt và token phải là số nguyên.")
+                if action == "vh_budget":
+                    db.execute(
+                        "INSERT INTO vh_budget VALUES(?,?,?,?,?) ON CONFLICT(brain,month,provider,unit) DO UPDATE SET cap=excluded.cap",
+                        (brain, m, p, u, amount),
+                    )
+                elif action == "vh_usage":
+                    if pid:
+                        self.project(db, brain, pid)
+                    ref = field(b, "ref", 200)
+                    if db.execute(
+                        "SELECT 1 FROM vh_usage WHERE brain=? AND month=? AND provider=? AND unit=? AND ref=?",
+                        (brain, m, p, u, ref),
+                    ).fetchone():
+                        raise ValueError("Mã đối soát đã được ghi cho đơn vị này.")
+                    db.execute(
+                        "INSERT INTO vh_usage VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        (ident, brain, pid or "", m, p, u, amount, ref, "", now),
+                    )
+                else:
+                    q = next(
+                        (
+                            q
+                            for q in self.quotas(db, brain, m)
+                            if (q["provider"], q["unit"]) == (p, u)
+                        ),
+                        None,
+                    )
+                    return {
+                        "allowed": None
+                        if not q or q["cap"] is None
+                        else q["remaining"] >= amount,
+                        "remaining": q["remaining"] if q else None,
+                        "note": "Kiểm tra ngân sách ghi sổ, không gọi AI.",
+                    }
+                return {"ok": True}
+            if action == "vh_void":
+                table = {"measure": "vh_measures", "usage": "vh_usage"}.get(
+                    b.get("kind", "")
+                )
+                if not table:
+                    raise ValueError("Loại bản ghi không hợp lệ.")
+                count = db.execute(
+                    f"UPDATE {table} SET void_reason=? WHERE brain=? AND id=? AND void_reason=''",
+                    (field(b, "reason", 300), brain, field(b, "record", 40)),
+                ).rowcount
+                if not count:
+                    raise ValueError("Không có bản ghi còn hiệu lực trong Brain.")
+                return {"ok": True}
+            self.project(db, brain, pid)
+            if action == "vh_edit":
+                db.execute(
+                    "UPDATE vh_projects SET goal=?,asset=?,state=? WHERE brain=? AND id=?",
+                    (
+                        field(b, "goal", 500),
+                        field(b, "asset", 500, False),
+                        choice(b, "state", STATES),
+                        brain,
+                        pid,
+                    ),
+                )
+            elif action == "vh_state":
+                db.execute(
+                    "UPDATE vh_projects SET state=? WHERE brain=? AND id=?",
+                    (choice(b, "state", STATES), brain, pid),
+                )
+            elif action == "vh_link":
+                other = field(b, "other", 40)
+                self.project(db, brain, other)
+                if other == pid:
+                    raise ValueError("Không nối dự án với chính nó.")
+                a, z = sorted((pid, other))
+                db.execute(
+                    """INSERT INTO vh_links VALUES(?,?,?,?) ON CONFLICT(brain,a,b) DO UPDATE SET reason=excluded.reason""",
+                    (brain, a, z, field(b, "reason", 240)),
+                )
+            elif action == "vh_unlink":
+                other = field(b, "other", 40)
+                self.project(db, brain, other)
+                a, z = sorted((pid, other))
+                db.execute(
+                    "DELETE FROM vh_links WHERE brain=? AND a=? AND b=?", (brain, a, z)
+                )
+            elif action == "vh_source":
+                kind = choice(b, "kind", {"radar", "content"})
+                ref = field(b, "ref", 80)
+                rows = self.legacy(db, paths)[0 if kind == "radar" else 1]
+                if not any(x["id"] == ref for x in rows):
+                    raise ValueError("Nguồn chưa thuộc Brain này.")
+                linked = db.execute(
+                    "SELECT project FROM vh_sources WHERE brain=? AND kind=? AND ref=?",
+                    (brain, kind, ref),
+                ).fetchone()
+                if linked and linked["project"] != pid:
+                    raise ValueError(
+                        "Nguồn đã gắn một dự án khác. Dùng liên kết dự án."
+                    )
+                if (
+                    not linked
+                    and db.execute(
+                        "SELECT COUNT(*) FROM vh_sources WHERE brain=? AND project=?",
+                        (brain, pid),
+                    ).fetchone()[0]
+                    >= 10
+                ):
+                    raise ValueError("Mỗi dự án gắn tối đa 10 nguồn.")
+                db.execute(
+                    "INSERT OR IGNORE INTO vh_sources VALUES(?,?,?,?)",
+                    (brain, pid, kind, ref),
+                )
+            elif action == "vh_unbind":
+                db.execute(
+                    "DELETE FROM vh_sources WHERE brain=? AND project=? AND kind=? AND ref=?",
+                    (
+                        brain,
+                        pid,
+                        choice(b, "kind", {"radar", "content"}),
+                        field(b, "ref", 80),
+                    ),
+                )
+            elif action == "vh_note":
+                db.execute(
+                    "INSERT INTO vh_notes VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        ident,
+                        brain,
+                        pid,
+                        choice(b, "kind", NOTES),
+                        field(b, "title", 180),
+                        field(b, "reason", 800),
+                        field(b, "evidence", 400),
+                        field(b, "next", 400),
+                        now,
+                    ),
+                )
+            elif action == "vh_friction":
+                task = field(b, "task", 160)
+                event = field(b, "event", 140)
+                if (
+                    not norm(task)
+                    or db.execute(
+                        "SELECT 1 FROM vh_friction WHERE brain=? AND project=? AND event=?",
+                        (brain, pid, event),
+                    ).fetchone()
+                ):
+                    raise ValueError(
+                        "Lần xảy ra đã được ghi hoặc tên công việc không hợp lệ."
+                    )
+                db.execute(
+                    "INSERT INTO vh_friction VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        ident,
+                        brain,
+                        pid,
+                        task,
+                        norm(task),
+                        event,
+                        num(b, "minutes", 10080, 0.01),
+                        field(b, "evidence", 400),
+                        now,
+                    ),
+                )
+            elif action == "vh_measure":
+                begin, end = day(b, "begin"), day(b, "end")
+                if not begin < end <= date.today():
+                    raise ValueError(
+                        "Chọn kỳ đã kết thúc, ngày kết thúc không tính vào kỳ."
+                    )
+                work = field(b, "work", 150)
+                # One work reference per period, across projects, to prevent duplicate aggregates.
+                # Estimated and confirmed entries cannot overlap for the same work.
+                overlap = db.execute(
+                    """SELECT 1 FROM vh_measures WHERE brain=? AND work=? AND void_reason='' AND begin<? AND end>?""",
+                    (brain, norm(work), end.isoformat(), begin.isoformat()),
+                ).fetchone()
+                if not norm(work) or overlap:
+                    raise ValueError(
+                        "Mã công việc trùng kỳ. Hủy số sai trước khi nhập lại."
+                    )
+                db.execute(
+                    "INSERT INTO vh_measures VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        ident,
+                        brain,
+                        pid,
+                        norm(work),
+                        begin.isoformat(),
+                        end.isoformat(),
+                        num(b, "revenue"),
+                        num(b, "saved"),
+                        num(b, "cost"),
+                        num(b, "hours", 100000, -100000),
+                        field(b, "evidence", 500),
+                        int(b.get("confirmed") in (True, "on")),
+                        "",
+                        now,
+                    ),
+                )
+            else:
+                raise ValueError("Không rõ thao tác.")
+        return {"ok": True, "id": ident}
