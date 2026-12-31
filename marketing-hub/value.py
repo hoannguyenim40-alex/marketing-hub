@@ -37,6 +37,12 @@ CREATE TABLE IF NOT EXISTS vh_friction(
  id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, task TEXT NOT NULL,
  task_key TEXT NOT NULL, event TEXT NOT NULL, minutes REAL NOT NULL, evidence TEXT NOT NULL,
  created REAL NOT NULL, UNIQUE(brain,project,event));
+CREATE TABLE IF NOT EXISTS vh_pairs(
+ id TEXT PRIMARY KEY,brain TEXT NOT NULL,project TEXT NOT NULL,batch TEXT NOT NULL,
+ ref TEXT NOT NULL,before_min REAL NOT NULL,after_min REAL NOT NULL,setup REAL NOT NULL,
+ old_calls INTEGER NOT NULL,new_calls INTEGER NOT NULL,quality TEXT NOT NULL,
+ created REAL NOT NULL,void_reason TEXT NOT NULL DEFAULT '');
+CREATE UNIQUE INDEX IF NOT EXISTS vh_active_pairs ON vh_pairs(brain,project,batch,ref) WHERE void_reason='';
 CREATE TABLE IF NOT EXISTS vh_measures(
  id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, work TEXT NOT NULL,
  begin TEXT NOT NULL, end TEXT NOT NULL, revenue REAL NOT NULL, saved REAL NOT NULL,
@@ -244,7 +250,7 @@ class Value:
                 dict(x)
                 for x in db.execute(
                     """SELECT project,MIN(task) task,COUNT(*) n,ROUND(SUM(minutes),2) minutes
-                FROM vh_friction WHERE brain=? GROUP BY project,task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC LIMIT 20""",
+                FROM vh_open_friction WHERE brain=? GROUP BY project,task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC LIMIT 20""",
                     (brain,),
                 )
             ]
@@ -314,7 +320,7 @@ class Value:
                 dict(r)
                 for r in db.execute(
                     """SELECT MIN(task) task,COUNT(*) n,ROUND(SUM(minutes),2) minutes
-                  FROM vh_friction WHERE brain=? AND project=? GROUP BY task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC LIMIT 10""",
+                  FROM vh_open_friction WHERE brain=? AND project=? GROUP BY task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC LIMIT 10""",
                     (brain, pid),
                 )
             ]
@@ -361,6 +367,7 @@ class Value:
         )
         project = self.project(db, brain, pid)
         cfg = outlook.profile(db, brain, project)
+        ready_today = outlook.available(db, brain, pid)
         cases = []
         for row in rows:
             c = json.loads(row[0])
@@ -389,6 +396,9 @@ class Value:
                     0,
                     "Đối chiếu lại thị trường, mục tiêu, trần thời gian và chi phí trong hồ sơ.",
                 )
+            if not c.get("started") and not ready_today:
+                decision.update(ready=False, state="Tạm ngưng thử mới")
+                decision["next"].insert(0, "Kiểm tra lại điều kiện trong thẻ hôm nay.")
             cases.append(dict(c, decision=decision))
         return cases
 
@@ -433,7 +443,7 @@ class Value:
                 anchor = field(b, "anchor", 40, False)
                 if anchor:
                     n = db.execute(
-                        "SELECT kind,title,reason,next FROM vh_notes WHERE brain=? AND project=? AND id=?",
+                        "SELECT id,kind,title,reason,next FROM vh_notes WHERE brain=? AND project=? AND id=?",
                         (brain, pid, anchor),
                     ).fetchone()
                     if not n:
@@ -466,7 +476,7 @@ class Value:
                     raise ValueError("Phép thử đã khóa.")
                 if not c.get("anchor"):
                     n = db.execute(
-                        "SELECT kind,title,reason,next FROM vh_notes WHERE brain=? AND project=? AND id=?",
+                        "SELECT id,kind,title,reason,next FROM vh_notes WHERE brain=? AND project=? AND id=?",
                         (brain, pid, field(b, "anchor", 40)),
                     ).fetchone()
                     if not n:
@@ -700,6 +710,7 @@ class Value:
             raise ValueError("Brain đã đổi. Tải lại mục Giá trị trước khi thao tác.")
         if action in {
             "vh_outlook",
+            "vh_feedback",
             "vh_profile",
             "vh_ticket",
             "vh_moderate",
@@ -926,6 +937,48 @@ class Value:
                         event,
                         num(b, "minutes", 10080, 0.01),
                         field(b, "evidence", 400),
+                        now,
+                    ),
+                )
+            elif action == "vh_cancel_pair":
+                count = db.execute(
+                    "UPDATE vh_pairs SET void_reason=? WHERE brain=? AND project=? AND id=? AND void_reason=''",
+                    (field(b, "reason", 300), brain, pid, field(b, "record", 40)),
+                ).rowcount
+                if not count:
+                    raise ValueError("Cặp đo đã hủy hoặc ngoài dự án.")
+            elif action == "vh_pair":
+                batch, ref = (
+                    outlook.foresight.key(field(b, k, 80)) for k in ("batch", "ref")
+                )
+                previous = db.execute(
+                    "SELECT ref FROM vh_pairs WHERE brain=? AND project=? AND batch=? AND void_reason=''",
+                    (brain, pid, batch),
+                ).fetchall()
+                if len(previous) >= 5 or any(row[0] == ref for row in previous):
+                    raise ValueError(
+                        "Trùng mã cặp hoặc đợt đã đủ 5 cặp. Kiểm tra lại trước khi ghi."
+                    )
+                minutes = [
+                    num(b, k, 10080, 0 if k == "setup" else 0.01)
+                    for k in ("before_min", "after_min", "setup")
+                ]
+                if any(round(x, 2) != x for x in minutes):
+                    raise ValueError("Số phút tối đa hai chữ số thập phân.")
+                calls = [num(b, k, 100000) for k in ("old_calls", "new_calls")]
+                if not all(x.is_integer() for x in calls):
+                    raise ValueError("Cần số lượt AI nguyên.")
+                db.execute(
+                    "INSERT INTO vh_pairs(id,brain,project,batch,ref,before_min,after_min,setup,old_calls,new_calls,quality,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        ident,
+                        brain,
+                        pid,
+                        batch,
+                        ref,
+                        *minutes,
+                        *calls,
+                        choice(b, "quality", {"pass", "fail"}),
                         now,
                     ),
                 )

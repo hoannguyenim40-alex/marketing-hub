@@ -239,6 +239,68 @@ async def test(temp):
                 await profile.locator("[name=" + k + "]").fill(v)
             await profile.get_by_text("Lưu hồ sơ định hướng", exact=True).click()
             await expect(profile).to_contain_text("Không dùng dữ liệu riêng")
+            today = h.locator("#vhToday")
+            await expect(today).to_contain_text("Chưa có việc mới")
+            await today.get_by_text("Điều kiện chưa phù hợp").click()
+            await today.get_by_text("Thiếu mẫu hoặc quyền dùng").click()
+            await expect(today).to_contain_text("Tạm ngưng")
+            await expect(
+                h.get_by_text("Gửi một lần qua Javis", exact=True)
+            ).to_be_disabled()
+            await today.get_by_text("Có thể thử", exact=True).click()
+            await expect(today).to_contain_text("Chưa có việc mới")
+            for i in range(2):
+                await profile.get_by_text("Ghi nhanh việc tốn công", exact=True).click()
+                quick = profile.locator("form").filter(has_text="Ghi thời gian")
+                for k, v in [
+                    ("task", "Đối chiếu mã sản phẩm"),
+                    ("minutes", str(8 + i)),
+                    ("evidence", "Ca " + str(i)),
+                ]:
+                    await quick.locator("[name=" + k + "]").fill(v)
+                await quick.get_by_text("Ghi thời gian", exact=True).click()
+                await expect(quick).to_be_hidden()
+            await expect(today).to_contain_text("17 phút")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await width()
+            await page.set_viewport_size({"width": 1280, "height": 850})
+            await today.get_by_text("Đã đổi quyết định").click()
+            await expect(profile).to_contain_text("1 lần đổi quyết định")
+            await profile.get_by_text(
+                "Phản hồi trong 30 ngày", exact=False
+            ).first.click()
+            await profile.get_by_text("Hoàn tác phản hồi gần nhất").click()
+            await expect(today).to_contain_text("17 phút")
+            await today.get_by_text("Đã xử lý xong").click()
+            await expect(today).to_contain_text("Chưa có việc mới")
+            await expect(page.locator("#vhTotals")).to_contain_text("250")
+            assert not requests
+            await profile.get_by_text("Đo cách làm mới", exact=False).first.click()
+            pair = profile.locator("form").filter(has_text="Lưu cặp đo")
+            for k, v in dict(
+                batch="Check",
+                ref="Case-A",
+                before_min="8",
+                after_min="4",
+                setup="3",
+                old_calls="0",
+                new_calls="1",
+            ).items():
+                await pair.locator("[name=" + k + "]").fill(v)
+            await pair.locator("[name=quality]").select_option("fail")
+            await pair.get_by_text("Lưu cặp đo", exact=True).click()
+            await expect(profile).to_contain_text("1/5 · Dừng và kiểm tra chất lượng")
+            await profile.get_by_text("Đo cách làm mới", exact=False).first.click()
+            await profile.locator("summary").filter(has_text="check · 1/5").last.click()
+            await expect(profile).to_contain_text("1 phút ròng")
+            await expect(page.locator("#vhTotals")).to_contain_text("250")
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await width()
+            await page.set_viewport_size({"width": 1280, "height": 850})
+            assert not requests
+            print(
+                "PASS daily decisions, pause, 2 quick entries, vote, undo, resolve, no agent"
+            )
             await h.get_by_text(
                 "Chuẩn bị yêu cầu cho agent đang có", exact=True
             ).click()
@@ -267,10 +329,9 @@ async def test(temp):
                 has=page.get_by_role("button", name="Lưu hướng để đánh giá")
             )
             await form.locator("[name=anchor]").select_option(index=1)
-            assert (
-                json.loads(await form.locator("[name=sources]").input_value())
-                == pl.value.direction.signals(pl.value.direction.SEED,"VN","2026-12-31")
-            )
+            assert json.loads(
+                await form.locator("[name=sources]").input_value()
+            ) == pl.value.direction.signals(pl.value.direction.SEED, "VN", "2026-12-31")
             from datetime import date
 
             src = json.loads(await form.locator("[name=sources]").input_value())

@@ -10,7 +10,7 @@ def test(path, root):
     sys.modules["prior14"] = pkg
     from prior14 import plugin as old
 
-    assert old.VERSION == "1.14.0" and pl.VERSION == "1.15.0"
+    assert old.VERSION in ("1.14.0", "1.15.0") and pl.VERSION == "1.15.1"
     brain = root / "private"
     brain.mkdir()
 
@@ -82,6 +82,19 @@ def test(path, root):
     assert run("dashboard", month="2026-12") == prior
     run("profile", project=p, anchor=n, target="VN", boundary="Limit", hours=2, cap=8)
     assert run("outlook", project=p)["snapshot"]["running"]["title"] == "Trial"
+    run("feedback", project=p, revision=0, verdict="time")
+    run(
+        "pair",
+        project=p,
+        batch="test",
+        ref="first",
+        before_min=8,
+        after_min=3,
+        setup=1,
+        old_calls=0,
+        new_calls=0,
+        quality="pass",
+    )
     v = open_version(old)
     assert v.st.rows("select * from vh_directions") == raw
     assert run("dashboard", month="2026-12") == prior
@@ -96,10 +109,12 @@ def test(path, root):
     )
     v = open_version(pl)
     assert run("outlook", project=p)["snapshot"]["profile"]["boundary"] == "Limit"
+    assert run("outlook", project=p)["batches"][0]["net"] == 4
+    assert run("outlook", project=p)["snapshot"]["availability"] == "time"
     assert len(run("dashboard")["notes"]) == 2
     assert v.st.one("pragma integrity_check")["integrity_check"] == "ok"
     print(
-        "PASS 1.14 -> 1.15 -> 1.14 -> 1.15, live trial, budget, note, profile and SQLite integrity"
+        f"PASS {old.VERSION} -> {pl.VERSION} -> {old.VERSION} -> {pl.VERSION}, trial, budget, profile, pairs, SQLite integrity"
     )
 
 

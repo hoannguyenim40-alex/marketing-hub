@@ -26,6 +26,9 @@ jobs:
       - run: python -X utf8 kiem_thu_value.py
       - run: python -X utf8 kiem_thu_direction.py
       - run: python -X utf8 kiem_thu_foresight.py
+      - run: python -X utf8 kiem_thu_daily.py
+      - run: git worktree add --detach ../prior-1.15 145d5d9ce53372569a6b95c0812d5f2d53ce9fc9
+      - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.15
       - run: git worktree add --detach ../prior-1.13 260d27d6cdf1b578a0610e541e61e82d91576e94
       - run: python -X utf8 kiem_thu_value_upgrade.py ../prior-1.13
       - run: git worktree add --detach ../prior-1.14 04b45e07259d9d480ac9b730e24c7190528c5150
