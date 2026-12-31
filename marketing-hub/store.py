@@ -226,6 +226,11 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+# Bài còn hiện trong kho: chưa bị loại ở lượt mới nhất, hoặc còn một lượt khác giữ nó. Bài bị loại vẫn nằm trong dữ liệu để đối chiếu.
+KEPT = ("(NOT EXISTS (SELECT 1 FROM job_exclusions x WHERE x.item=items.id AND x.job=items.job) OR EXISTS (SELECT 1 FROM job_items m "
+        "WHERE m.item=items.id AND NOT EXISTS (SELECT 1 FROM job_exclusions x WHERE x.item=m.item AND x.job=m.job)))")
+
+
 class Store:
     def __init__(self, folder: Path):
         folder = Path(folder)
@@ -416,10 +421,14 @@ class Store:
     def save_item(self, it: dict, job_id=None) -> int:
         """Thêm bài, hoặc cập nhật số tương tác nếu link đã có."""
         with self.db() as c:
-            # Keep the existing URL for a previously saved alias (no migration of old folders).
+            # Cùng một video đã lưu ở kiểu link khác (bản cũ giữ nguyên /shorts/): cập nhật đúng bài đó, không tạo bài thứ hai.
             canonical = it["url"].rstrip("/")
             if it.get("avi_url"):
-                old = c.execute("SELECT url FROM items WHERE url IN (?,?) ORDER BY id LIMIT 1", (canonical, canonical+"/")).fetchone()
+                same = {canonical, canonical + "/", it.get("seen_url") or canonical}
+                platform, _, vid = str(it.get("video_key") or "").partition(":")
+                if platform == "youtube":
+                    same |= {f"https://{h}/{p}{vid}" for h in ("www.youtube.com", "m.youtube.com", "youtube.com") for p in ("shorts/", "watch?v=", "live/")} | {f"https://youtu.be/{vid}"}
+                old = c.execute(f"SELECT url FROM items WHERE url IN ({','.join('?' * len(same))}) ORDER BY id LIMIT 1", tuple(same)).fetchone()
                 if old:
                     it = {**it,"url":old["url"]}
             c.execute(
@@ -452,6 +461,8 @@ class Store:
             c.execute("UPDATE items SET score=? WHERE id=?", (score_of(*(row[k] for k in COUNTERS)), row["id"]))
             if job_id:
                 c.execute("INSERT OR REPLACE INTO job_items(job,item,lift,lift_basis) VALUES(?,?,?,?)", (job_id, row["id"], row["lift"], row["lift_basis"]))
+            else:                                        # chủ tự tay lưu lại bài từng bị loại: cho hiện lại
+                c.execute("DELETE FROM job_exclusions WHERE item=?", (row["id"],))
             return row["id"]
 
     # ---- lịch sử quan sát: chỉ ghi thêm, không sửa, không gộp ----

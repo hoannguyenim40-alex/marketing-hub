@@ -21,6 +21,7 @@ jobs:
           python-version: "3.12"
       - run: pip install starlette httpx
       - run: python kiem_thu.py
+      - run: python -X utf8 kiem_thu_kho.py
       - run: python kiem_thu_rnd.py
       - run: python kiem_thu_radar.py
       - run: python -X utf8 kiem_thu_value.py
@@ -33,3 +34,5 @@ jobs:
       - run: python -X utf8 kiem_thu_value_upgrade.py ../prior-1.13
       - run: git worktree add --detach ../prior-1.14 04b45e07259d9d480ac9b730e24c7190528c5150
       - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.14
+      - run: git worktree add --detach ../prior-1.15.1 3e4ebb2c27753c6f7c9373160029acfcf895cad3
+      - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.15.1

@@ -43,7 +43,7 @@ def check(k, *args):
     expected = {
         "A": ({"n": 120}, [100, 900, 1300], 20),
         "B": ({"ok": True, "kept": 5}, 1.7),
-        "C": (False, False, 0),
+        "C": (True, False, 0),
         "D": (165, 1),
         "E": ([("author", "a"), ("posted", "1 ngày"), ("likes", 22), ("score", 22)],),
         "F": ([0] * 5,),

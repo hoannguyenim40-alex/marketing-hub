@@ -196,7 +196,7 @@ def _clean_item(raw):
             "form": raw.get("form") if raw.get("form") in ("short", "long") else "",
             "video_key": key, "avi_url": clean, "comments_state": state if state in COMMENT_STATES else "",
             "posted_ts": store_mod.posted_at(posted, time.time()),
-            "platform": platform, "url": clean or _norm_url(url), "author_url": who if sources.platform_of(who) == platform else "", "author": " ".join(_seen(raw.get("author")).split())[:160],
+            "platform": platform, "url": clean or _norm_url(url), "seen_url": _norm_url(url), "author_url": who if sources.platform_of(who) == platform else "", "author": " ".join(_seen(raw.get("author")).split())[:160],
             "text": _seen(raw.get("text"))[:12000], **n, "score": store_mod.score_of(**n),
             "numbers_from": raw.get("numbers") if raw.get("numbers") in ("data", "screen") else "",
             "images_missing": min(_count(raw.get("images_missing")) or 0, 99),
@@ -431,7 +431,7 @@ def register(ctx):
         return _dump({
             "chrome": [{"name": d["name"], "used_for": ROLE[st.nick(d["name"])["role"]], "online": now - d["seen"] < 300, "last_seen": _when(d["seen"]), "nick_type": st.nick(d["name"])["type"],
                         "left_today": {LIMIT_NAME[k]: n for k, n in left_today(d["name"], d["id"]).items()}} for d in devs],
-            "jobs": jobs, "items": st.one("SELECT COUNT(*) n FROM items")["n"],
+            "jobs": jobs, "items": st.one(f"SELECT COUNT(*) n FROM items WHERE {store_mod.KEPT}")["n"],
             "drafts_waiting": st.one("SELECT COUNT(*) n FROM drafts WHERE status='draft'")["n"],
             "group_tasks_waiting": st.one("SELECT COUNT(*) n FROM group_tasks WHERE status='waiting'")["n"],
             "waiting_by_kind": {r["kind"]: r["n"] for r in st.rows("SELECT kind, COUNT(*) n FROM group_tasks WHERE status='waiting' GROUP BY kind")},
@@ -545,7 +545,7 @@ def register(ctx):
         return out
 
     def set_aside(brain, folder):
-        """Bài bị loại: chuyển thư mục của nó vào 'Đã loại' của cùng lượt, không xoá gì."""
+        """Bài bị loại: chuyển thư mục của nó vào 'Đã loại' của cùng lượt, không xoá gì. Trả True nếu chỗ cũ trong Brain không còn."""
         for root in (brain, st.settings()["mirror"]):
             src = Path(root or "/khong-co") / folder
             if folder.startswith(ROOT_DIR + "/") and src.is_dir():
@@ -555,6 +555,7 @@ def register(ctx):
                     src.rename(dest / src.name)
                 except OSError:
                     pass                             # không chuyển được thì để nguyên chỗ cũ
+        return not (Path(brain) / folder).is_dir()
 
     async def t_library(args, c):
         op = str(args.get("op") or "").lower()
@@ -592,12 +593,18 @@ def register(ctx):
                     existing = conn.execute("SELECT 1 FROM jobs WHERE id=?", (job,)).fetchone()
                     if not existing:
                         return "ERROR: không có lượt này"
-                    n = 0
+                    n, out = 0, []
                     for i in set(ids):
                         conn.execute("INSERT OR IGNORE INTO job_items(job,item,lift,lift_basis) SELECT job,id,lift,lift_basis FROM items WHERE id=? AND job=?", (i,job))
                         n += conn.execute("INSERT OR IGNORE INTO job_exclusions SELECT job,item FROM job_items WHERE job=? AND item=?",(job,i)).rowcount
+                        # Thư mục ghi trong kho là của lượt mới nhất: chỉ chuyển khi chính lượt đó loại bài.
+                        out += conn.execute("SELECT i.id,i.folder,j.brain FROM items i JOIN jobs j ON j.id=i.job WHERE i.id=? AND i.job=? AND i.folder<>'' AND j.brain<>''",(i,job)).fetchall()
                     conn.execute("UPDATE jobs SET analysed=1 WHERE id=? AND kind='viral'",(job,))
-                return _dump({"ok":True, "excluded":n, "removed":0, "job":job})
+                moved = 0
+                for it in out:
+                    if await asyncio.to_thread(set_aside, it["brain"], it["folder"]):
+                        moved += st.run("UPDATE items SET folder='' WHERE id=? AND folder=?", (it["id"], it["folder"]))
+                return _dump({"ok":True, "excluded":n, "moved":moved, "removed":0, "job":job})
             for it in st.rows(f"SELECT i.folder,j.brain FROM items i JOIN jobs j ON j.id=i.job WHERE i.folder<>'' AND j.brain<>'' AND i.id IN "
                               f"({','.join('?' * len(ids))})", ids) if ids else []:
                 await asyncio.to_thread(set_aside, it["brain"], it["folder"])
@@ -623,8 +630,8 @@ def register(ctx):
             return _dump({"ok": True, "uploaded": out["uploaded"], "left": left, "note": "Gọi lại op=drive để đưa nốt." if left else ""})
         if op not in ("top", "export", "growth"):
             return "ERROR: op phải là top, growth, read, export, drive, discard, transcript, lead hoặc leads"
-        where, vals = ["1=1"], []
         ids = [_int(i, 0, 0, 10**9) for i in (args.get("ids") or [])][:50]
+        where, vals = ["1=1" if ids or args.get("job") else store_mod.KEPT], []
         if ids:
             where.append(f"id IN ({','.join('?' * len(ids))})")
             vals += ids
@@ -1579,7 +1586,7 @@ def register(ctx):
          "keep_top": {**I, "description": "giữ bao nhiêu bài mạnh nhất mỗi nguồn (mặc định 20)"}, "comments": B,
          "min_interactions": {**I, "description": "chỉ giữ bài từ bao nhiêu tương tác (thích + bình luận + chia sẻ; YouTube tính lượt xem). Tìm bài viral thường để 500, ngách nhỏ thì hạ xuống; mặc định 0 là không lọc"},
          "comments_per_post": {**I, "description": "đọc tối đa bao nhiêu bình luận mỗi bài (mặc định 30)"},
-         "days": {**I, "description": "chỉ lấy bài đăng trong bao nhiêu ngày gần đây; bài không rõ ngày chỉ lưu trong lịch sử khi có lọc ngày"},
+         "days": {**I, "description": "chỉ lấy bài đăng trong bao nhiêu ngày gần đây; bài không rõ ngày vẫn giữ và ghi là chưa rõ ngày"},
          "kind": {**S, "enum": ["viral", "insight", "research"], "description": "insight = quét để hiểu khách hay đối thủ, luôn đọc bình luận. "
                   "research = tìm nguồn bổ sung cho hệ thống khác: cần run_id và product, không ghi Brain, Drive, kho bài hay khách tiềm năng"},
          "run_id": S, "product": S, "market": {**S, "description": "thị trường bán, 2 chữ cái, mặc định VN"},
@@ -1672,7 +1679,7 @@ def register(ctx):
             "accounts": st.one("SELECT COUNT(*) n FROM jobs WHERE kind IN ('who','groups') AND status IN ('waiting','running')")["n"],
             "items": [_brief(i, 400) for i in st.rows(
                 "SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY platform ORDER BY score DESC) rn, "
-                "ROW_NUMBER() OVER (PARTITION BY platform ORDER BY lift DESC) rl FROM items) "
+                "ROW_NUMBER() OVER (PARTITION BY platform ORDER BY lift DESC) rl FROM items WHERE " + store_mod.KEPT + ") "
                 "WHERE rn<=30 OR (rl<=15 AND lift>0) ORDER BY score DESC")],
             "drafts": [{**d, "created": _when(d["created"]), "follow": _follow(d["follow"])} for d in
                        st.rows("SELECT id,status,message,schedule_at,created,page,link,photos,video,follow,followed FROM drafts ORDER BY id DESC LIMIT 15")],
@@ -1688,7 +1695,7 @@ def register(ctx):
             "login": st.get("login") or {}, "version": VERSION, "extension": EXT_VERSION, "brain": Path(page_brain()).name, "brain_path": page_brain(),
             "lists": st.get("group_lists") or {}, "group_stats": group_stats(), "profiles": st.get("profiles") or {},
             "settings": st.settings(), "no_apps": no_apps(), "content": [ct.view(r) for r in st.rows("SELECT * FROM content_runs WHERE stage<>'cancelled' AND brain=? ORDER BY created DESC LIMIT 12",(page_brain(),))],
-            "totals": {"items": st.one("SELECT COUNT(*) n FROM items")["n"],
+            "totals": {"items": st.one(f"SELECT COUNT(*) n FROM items WHERE {store_mod.KEPT}")["n"],
                        "replies": st.one("SELECT COUNT(*) n FROM replies WHERE status='sent'")["n"],
                        "published": st.one("SELECT COUNT(*) n FROM drafts WHERE status='published'")["n"],
                        "groups": st.one("SELECT COUNT(*) n FROM group_tasks WHERE status='done' AND kind='post'")["n"]},
@@ -2409,7 +2416,8 @@ def register(ctx):
         undated = 0
         if j["days"]:
             undated = sum(i["posted_ts"] is None for i in items)
-            items = [i for i in items if i["posted_ts"] and i["posted_ts"] >= now - 86400 * j["days"]]
+            fresh = now - 86400 * j["days"]          # lượt nghiên cứu cần đúng ngày; cào vào kho thì giữ bài không rõ ngày để chủ tự xem
+            items = [i for i in items if (i["posted_ts"] or (0 if j["kind"] == "research" else now)) >= fresh]
         store_mod.annotate_lift(items, sources.is_channel(j["url"]))
         if j["kind"] == "research":                  # chỉ nằm trong lịch sử quan sát, không vào kho bài, Brain hay Drive
             st.finish(j, "done" if items else "failed", str(b.get("error") or "")[:300] or f"Lượt nghiên cứu {j['run_id']}: chưa ghi ra đâu",
@@ -2443,7 +2451,7 @@ def register(ctx):
         if b.get("covered") is True:
             note = (note + ". " if note else "") + "Cửa sổ đọc bài bị che kín hoặc thu nhỏ nên có thể đọc thiếu, để lộ một góc cửa sổ rồi chạy lại"
         if undated:
-            note = (note + ". " if note else "") + f"{undated} bài không rõ ngày đăng, chỉ lưu trong lịch sử"
+            note = (note + ". " if note else "") + f"{undated} bài không rõ ngày đăng, vẫn giữ"
         brain = j["brain"]                               # đích đã chốt lúc xếp việc, không đoán theo Brain dùng gần nhất
         if ids and not brain:
             note = (note + ". " if note else "") + "Chỉ lưu trong kho bài vì lúc xếp việc chưa chọn Brain"

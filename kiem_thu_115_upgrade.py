@@ -10,7 +10,7 @@ def test(path, root):
     sys.modules["prior14"] = pkg
     from prior14 import plugin as old
 
-    assert old.VERSION in ("1.14.0", "1.15.0") and pl.VERSION == "1.15.1"
+    assert old.VERSION in ("1.14.0", "1.15.0", "1.15.1") and pl.VERSION == "1.15.2"
     brain = root / "private"
     brain.mkdir()
 

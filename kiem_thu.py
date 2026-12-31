@@ -245,9 +245,10 @@ def plugin_rows(ctx):
         c.close()
 
 
-with tempfile.TemporaryDirectory() as t:
-    asyncio.run(chay(Path(t)))
-with tempfile.TemporaryDirectory() as t:
-    asyncio.run(tin_nhan(Path(t)))
-print(f"{hong} chỗ hỏng" if hong else "Tất cả đạt", "trên", sys.platform)
-sys.exit(1 if hong else 0)
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as t:
+        asyncio.run(chay(Path(t)))
+    with tempfile.TemporaryDirectory() as t:
+        asyncio.run(tin_nhan(Path(t)))
+    print(f"{hong} chỗ hỏng" if hong else "Tất cả đạt", "trên", sys.platform)
+    sys.exit(1 if hong else 0)

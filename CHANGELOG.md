@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.15.2
+
+- Sửa AI lọc theo quy tắc: bài bị loại ẩn khỏi Kho bài và chuyển vào thư mục Đã loại, vẫn giữ ở lượt khác đang dùng.
+- Cào lại YouTube Shorts đã lưu từ bản cũ thì cập nhật đúng bài đó, không tạo bài trùng.
+- Lọc theo ngày: giữ bài không đọc được ngày đăng và ghi chưa rõ ngày đăng.
+- Có thêm tab Giá trị và Nghiên cứu nếu cập nhật từ 1.12.0. Extension giữ nguyên 1.12.0.
+
 ## 1.15.1
 
 - Bản thử nghiệm. Thẻ Hôm nay theo căn cứ Brain, phản hồi và điều kiện thực hiện. Không tự gọi agent.
