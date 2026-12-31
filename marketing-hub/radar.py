@@ -258,7 +258,7 @@ def analyse(rows, tags, project, now):
         if key in answered:
             continue
         gaps.append(dict(question=group[0][0], videos=len({v["key"] for _, v in group}), url=group[0][1]["url"]))
-    gaps.sort(key=lambda q: -q["videos"])
+    gaps.sort(key=lambda q: (-q["videos"], norm(q["question"])))
     caution = []
     if len(channels) < 3:
         caution.append("Chưa xác định được ba kênh khác nhau.")
@@ -379,8 +379,8 @@ class Radar:
             "SELECT id,name,platform,market,objective FROM rd_projects WHERE brain=? ORDER BY created DESC", (brain,)
         )
 
-    def project(self, brain, ident):
-        p = self.st.one("SELECT * FROM rd_projects WHERE brain=? AND id=?", (brain, str(ident or "")))
+    def project(self, brain, ident, *, reader=None):
+        p = (reader or self.st).one("SELECT * FROM rd_projects WHERE brain=? AND id=?", (brain, str(ident or "")))
         if not p:
             raise ValueError("Không có nghiên cứu này trong Brain đang chọn.")
         p.pop("brain")
@@ -469,19 +469,20 @@ class Radar:
                     ),
                 )
 
-    def report(self, p, offset=0):
+    def report(self, p, offset=0, *, reader=None):
+        reader = reader or self.st
         pid = p["id"]
-        jobs = self.st.rows(
+        jobs = reader.rows(
             "SELECT id,status,source,finished,run_at,repeat_h,found,note FROM jobs WHERE run_id=? ORDER BY id DESC LIMIT 100",
             (pid,),
         )
         active = [j for j in jobs if j["status"] in ("waiting", "running")]
         now = time.time()
-        rows = self.st.rows(
+        rows = reader.rows(
             "SELECT * FROM observations WHERE run_id=? AND job_id IN (SELECT id FROM jobs WHERE origin='radar' AND run_id=?) AND observed_at BETWEEN ? AND ? ORDER BY observed_at DESC,id DESC LIMIT 6001",
             (pid, pid, now - 14 * DAY, now),
         )
-        tags = {v["video"]: v for v in self.st.rows("SELECT * FROM rd_tags WHERE project=?", (pid,))}
+        tags = {v["video"]: v for v in reader.rows("SELECT * FROM rd_tags WHERE project=?", (pid,))}
         report = analyse(list(reversed(rows[:6000])), tags, p, now)
         recent = {}
         for j in jobs:
@@ -504,7 +505,7 @@ class Radar:
             )
         report["cards"] = report["cards"][offset : offset + 20]
         report["offset"] = offset
-        tests = self.st.rows("SELECT * FROM rd_tests WHERE project=? ORDER BY created DESC LIMIT 60", (pid,))
+        tests = reader.rows("SELECT * FROM rd_tests WHERE project=? ORDER BY created DESC LIMIT 60", (pid,))
         learning = defaultdict(list)
         for t in tests:
             t["snapshot"] = json.loads(t["snapshot"])
@@ -543,7 +544,7 @@ class Radar:
                         decision="Xem lại giả thuyết",
                         why="Dữ liệu thị trường đang tăng nhưng các thử nghiệm trước của dự án này thường hụt mục tiêu.",
                     )
-        usage = self.st.one(
+        usage = reader.one(
             "SELECT COALESCE(SUM(attempts),0) attempts,COALESCE(SUM(kept),0) kept FROM jobs WHERE run_id=? AND created>=?",
             (pid, now - 14 * DAY),
         )
@@ -669,11 +670,24 @@ class Radar:
             memo = clean(b.get("memo"), 300)
             if not memo:
                 raise ValueError("Ghi điều học được sau khi đối chiếu.")
-            if not self.st.run(
-                "UPDATE rd_tests SET measured=?,memo=?,finished=?,cost=?,hours=? WHERE id=? AND project=? AND finished IS NULL",
-                (round(value, 5), memo, time.time(), cost, hours, trial["id"], pid),
-            ):
-                raise ValueError("Kết quả đã được ghi.")
+            with self.st.db() as db:
+                db.execute("BEGIN IMMEDIATE")
+                post = store.linked_post(db, b, brain, trial["days"])
+                snapshot = json.loads(trial["snapshot"])
+                if post:
+                    store.check_post_values(post, cost=cost, hours=hours)
+                    if metric == "profit":
+                        store.check_post_values(post, commission=number(b, "net"))
+                    elif metric != "finish":
+                        store.check_post_values(post, views=views)
+                    snapshot["post_result"] = post["id"]
+                updated = db.execute(
+                    """UPDATE rd_tests SET measured=?,memo=?,finished=?,cost=?,hours=?,snapshot=?
+                       WHERE id=? AND project=? AND finished IS NULL""",
+                    (round(value, 5), memo, time.time(), cost, hours, json.dumps(snapshot, ensure_ascii=False), trial["id"], pid),
+                )
+                if not updated.rowcount:
+                    raise ValueError("Kết quả đã được ghi.")
         else:
             raise ValueError("Không rõ thao tác.")
         return {"ok": True}

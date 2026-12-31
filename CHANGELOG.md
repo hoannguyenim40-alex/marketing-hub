@@ -1,5 +1,11 @@
 # Lịch sử phiên bản
 
+## 1.16.1
+
+- Radar báo thay đổi số video có cùng câu hỏi, kể cả khi tỷ lệ xem giữ nguyên. Kiểm tra mốc cũ trước khi đánh dấu đã xem.
+- Khóa trần giờ và chi phí của Brain khi bắt đầu thử. Kết quả, bài học và bản xuất dùng chung giới hạn.
+- Đổi bài không mang theo số cũ. Chỉ lấy kết quả đã đối soát đúng kỳ và kiểm tra lại trước khi lưu.
+
 ## 1.16.0
 
 - Bài học của các lượt trước được đưa lại cho AI: đúng sản phẩm đứng trước, sản phẩm khác có ghi nhãn. Câu hỏi của khách cũng đi theo lượt tìm.

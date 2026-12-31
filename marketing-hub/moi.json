@@ -1,6 +1,5 @@
 [
- "Bài học của các lượt trước được đưa lại cho AI: đúng sản phẩm đứng trước, sản phẩm khác có ghi nhãn. Câu hỏi của khách cũng đi theo lượt tìm.",
- "Đang chờ bạn nhắc thêm: chọn hướng, duyệt kịch bản, gắn link bài đăng, ghi số khi tới kỳ 7 và 30 ngày, phép thử tới hạn, kết quả agent chờ kiểm chứng.",
- "Số của bài đã đăng chỉ nhập một lần ở Hướng nội dung: Nghiên cứu và Giá trị chọn bài là lấy lại, số 30 ngày tự thay số 7 ngày.",
- "Thêm nút đưa câu hỏi từ Nghiên cứu sang Hướng nội dung, và đưa bài viết sẵn sang Đăng bài."
+ "Radar báo thay đổi số video có cùng câu hỏi, kể cả khi tỷ lệ xem giữ nguyên. Kiểm tra mốc cũ trước khi đánh dấu đã xem.",
+ "Khóa trần giờ và chi phí của Brain khi bắt đầu thử. Kết quả, bài học và bản xuất dùng chung giới hạn.",
+ "Đổi bài không mang theo số cũ. Chỉ lấy kết quả đã đối soát đúng kỳ và kiểm tra lại trước khi lưu."
 ]

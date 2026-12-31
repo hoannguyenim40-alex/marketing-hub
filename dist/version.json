@@ -1,12 +1,11 @@
 {
- "version": "1.16.0",
- "sha256": "081ea320c6dfc577eaeee8bc4b8b7adc31c22bdaa9319c47141479aec3bb803a",
+ "version": "1.16.1",
+ "sha256": "4dadebae19e47e54d22138e022f5511805e5faec170bfc71d7035b8f02986743",
  "extension": "1.12.0",
  "extension_sha": "46a94bf7abbd61c39a74f371b3c14350ae4b0dae07230e044f841d3aa311a2b0",
  "changes": [
-  "Bài học của các lượt trước được đưa lại cho AI: đúng sản phẩm đứng trước, sản phẩm khác có ghi nhãn. Câu hỏi của khách cũng đi theo lượt tìm.",
-  "Đang chờ bạn nhắc thêm: chọn hướng, duyệt kịch bản, gắn link bài đăng, ghi số khi tới kỳ 7 và 30 ngày, phép thử tới hạn, kết quả agent chờ kiểm chứng.",
-  "Số của bài đã đăng chỉ nhập một lần ở Hướng nội dung: Nghiên cứu và Giá trị chọn bài là lấy lại, số 30 ngày tự thay số 7 ngày.",
-  "Thêm nút đưa câu hỏi từ Nghiên cứu sang Hướng nội dung, và đưa bài viết sẵn sang Đăng bài."
+  "Radar báo thay đổi số video có cùng câu hỏi, kể cả khi tỷ lệ xem giữ nguyên. Kiểm tra mốc cũ trước khi đánh dấu đã xem.",
+  "Khóa trần giờ và chi phí của Brain khi bắt đầu thử. Kết quả, bài học và bản xuất dùng chung giới hạn.",
+  "Đổi bài không mang theo số cũ. Chỉ lấy kết quả đã đối soát đúng kỳ và kiểm tra lại trước khi lưu."
  ]
 }

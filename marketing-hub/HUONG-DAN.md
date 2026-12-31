@@ -49,7 +49,13 @@ Dùng được trên cả Mac và Windows. Ví dụ Javis chạy trên Mac, mở
 
 **Bài học AI sẽ đọc** hiện ngay trong thẻ. Bài học của đúng sản phẩm đứng trước. Bài học từ mã khác hoặc sản phẩm khác có ghi nhãn, chỉ để học cách mở đầu và cách kể, không làm căn cứ cho thông số.
 
-**Nối các bước:** ở Nghiên cứu, cạnh câu hỏi của khách có nút **Tìm hướng nội dung**. Kịch bản đã duyệt có nút **Đưa sang Đăng bài**, chỉ điền chữ, bạn vẫn chọn video và tự bấm. Số đã ghi cho bài đăng thì không phải nhập lại: phép thử ở Nghiên cứu và Giá trị có ô **Lấy số từ bài đã đăng**, còn mục Giá trị thực tế có nút **Cộng vào dự án này**. Số 30 ngày tự thay số 7 ngày. Giờ làm không bị tính thành giờ tiết kiệm.
+**Nối các bước:** ở Nghiên cứu, cạnh câu hỏi của khách có nút **Tìm hướng nội dung**. Kịch bản đã duyệt có nút **Đưa sang Đăng bài**, chỉ điền chữ, bạn vẫn chọn video và tự bấm. Số đã ghi cho bài đăng thì không phải nhập lại: phép thử ở Nghiên cứu và Giá trị có ô **Lấy số từ bài đã đăng**, còn mục Giá trị thực tế có nút **Cộng vào dự án này**. Trong sổ Giá trị, bấm **Thay số cũ** để kỳ 30 ngày thay cho kỳ 7 ngày. Giờ làm không bị tính thành giờ tiết kiệm.
+
+**Đối chiếu từ bản 1.16.1**
+
+- Hôm nay báo khi số video chứa cùng câu hỏi thay đổi. Lần đầu sau nâng cấp, mốc đã xem cũ chưa có số video. Xem lại rồi đánh dấu một lần để tạo mốc mới.
+- Khi bắt đầu, trần giờ và tiền được khóa riêng theo mức thấp hơn của phương án và hồ sơ Brain nếu có. Thay đổi hồ sơ sau đó chỉ ảnh hưởng đến lần thử mới. Vượt một trong hai trần thì lưu bài học vượt nguồn lực kể cả khi đạt mục tiêu. Với phép thử cũ thiếu trần đã khóa, kiểm tra chứng từ gốc trước khi coi là đạt. Ghi nhớ cũ vẫn được giữ nguyên.
+- **Lấy số từ bài đã đăng** chỉ liệt kê số đã đối soát đúng kỳ. Khi chuyển bài, kiểm tra lại mẫu và các ô nhập thêm. Nếu bài thiếu số bắt buộc, chọn nguồn khác hoặc quay về **Tự nhập** để dùng bản nháp thủ công. Nếu không có bài phù hợp, nhập thủ công.
 
 "Bằng 3 lần mức thường của kênh" là so với lượt xem ở giữa (trung vị) của các video cùng dạng gần đây trên chính kênh đó. Dưới 5 video thì ghi là chưa so được. Video vừa đăng của kênh không tính vào mức thường, còn video quá 5 năm tuổi không được dùng làm số đo rõ, vì kênh khi đó đã khác.
 

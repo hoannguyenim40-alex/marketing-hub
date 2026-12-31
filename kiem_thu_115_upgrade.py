@@ -10,7 +10,7 @@ def test(path, root):
     sys.modules["prior14"] = pkg
     from prior14 import plugin as old
 
-    assert old.VERSION in ("1.14.0", "1.15.0", "1.15.1", "1.15.2") and pl.VERSION == "1.16.0"
+    assert old.VERSION in ("1.14.0", "1.15.0", "1.15.1", "1.15.2", "1.16.0") and pl.VERSION == "1.16.1"
     brain = root / "private"
     brain.mkdir()
 
@@ -80,7 +80,9 @@ def test(path, root):
     raw = v.st.rows("select * from vh_directions")
     v = open_version(pl)
     now = run("dashboard", month="2026-12")
-    assert now.pop("posts") == [] and now == prior          # 1.16.0 thêm posts, mọi số cũ giữ nguyên
+    if "posts" not in prior:
+        assert now.pop("posts") == []
+    assert now == prior
     run("profile", project=p, anchor=n, target="VN", boundary="Limit", hours=2, cap=8)
     assert run("outlook", project=p)["snapshot"]["running"]["title"] == "Trial"
     run("feedback", project=p, revision=0, verdict="time")

@@ -259,6 +259,17 @@ def validate(b, today):
     return obj
 
 
+def resource_limits(case, profile):
+    """Capture numeric constraints, never the private text of a Brain note."""
+    anchor = profile.get("anchor")
+    return dict(
+        hours=min(case["available"], profile["hours"]) if anchor else case["available"],
+        cost=min(case["cap"], profile["cap"]) if anchor else case["cap"],
+        brain_anchor=anchor["id"] if anchor else None,
+        planned_hours=case["available"], planned_cost=case["cap"],
+    )
+
+
 def decide(case, today):
     """No weighted popularity score. Missing evidence produces a concrete question."""
     fresh = [
@@ -312,6 +323,10 @@ def decide(case, today):
     if (case.get("review") or {}).get("verdict") == "stop":
         state = "Tạm dừng"
         missing.insert(0, "Xem lại điều kiện đã bác bỏ trước khi tạo hướng mới.")
+    if not case.get("started") and case.get("start_block"):
+        state = case["start_block"]
+        missing.insert(0, "Đối chiếu lại dự án, hồ sơ Brain và điều kiện hôm nay.")
+    outcome_code = None
     if case.get("started"):
         state = "Đến hạn đối chiếu" if today >= case["due"] else "Đang thử"
         missing = [
@@ -326,20 +341,27 @@ def decide(case, today):
             if case["metric"] in LOWER
             else r["actual"] >= case["goal"]
         )
-        if r["cost"] > case["cap"] or r["hours"] > case["available"]:
-            state = "Vượt nguồn lực · thu nhỏ"
+        limits = case.get("locked_limits")
+        max_cost = limits["cost"] if limits else case["cap"]
+        max_hours = limits["hours"] if limits else case["available"]
+        if r["cost"] > max_cost or r["hours"] > max_hours:
+            state, outcome_code = "Vượt nguồn lực · thu nhỏ", "over_limit"
         elif r["sample"] < case["minimum"]:
-            state = "Chưa đủ mẫu"
+            state, outcome_code = "Chưa đủ mẫu", "small_sample"
         elif not hit:
-            state = "Chưa đạt · đổi cách làm"
+            state, outcome_code = "Chưa đạt · đổi cách làm", "miss"
+        elif case.get("started") and not limits:
+            # A later profile cannot tell us which limits applied to an old trial.
+            state, outcome_code = "Cần đối soát trần lúc bắt đầu · bản cũ", "unverified"
         else:
-            state = "Đạt một lần · thử lại độc lập"
+            state, outcome_code = "Đạt một lần · thử lại độc lập", "hit"
         missing = [r["next"]]
     if case.get("cancelled"):
-        state = "Đã dừng sớm"
+        state, outcome_code = "Đã dừng sớm", "cancelled"
         missing = [case["cancelled"]["reason"]]
     return dict(
         state=state,
+        outcome_code=outcome_code,
         trend=trend,
         next=missing,
         countries=countries,

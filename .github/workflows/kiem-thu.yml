@@ -39,3 +39,24 @@ jobs:
       - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.15.1
       - run: git worktree add --detach ../prior-1.15.2 26af9d2141b0ffc290ef0e3dc9a7cb4944747a68
       - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.15.2
+      - run: git worktree add --detach ../prior-1.16 7901f9a5445c31ef2cec17a62197b9386ebb4843
+      - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.16
+      - run: python -X utf8 kiem_thu_1161.py
+      - run: node kiem_thu_1161.js
+
+  giao_dien:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install starlette httpx playwright
+      - name: Dùng Chrome có sẵn trên máy kiểm thử
+        run: |
+          ln -s "$(command -v google-chrome)" "$RUNNER_TEMP/chromium"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: python kiem_thu_quy_trinh_ui.py
+      - run: python kiem_thu_ui.py
+      - run: python kiem_thu_value_ui.py

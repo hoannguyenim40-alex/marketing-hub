@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .radar import norm, number
-from . import direction, outlook
+from . import direction, outlook, store
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vh_directions(
@@ -461,6 +461,14 @@ class Value:
             if not c.get("started") and not ready_today:
                 decision.update(ready=False, state="Tạm ngưng thử mới")
                 decision["next"].insert(0, "Kiểm tra lại điều kiện trong thẻ hôm nay.")
+            # The portable export strips decision. Preserve the host veto,
+            # without storing a transient veto in the database.
+            if not c.get("started"):
+                c["proposed_limits"] = direction.resource_limits(c, cfg)
+                if decision["state"] in {
+                    "Cần xem lại dự án", "Chưa phù hợp với hồ sơ Brain", "Tạm ngưng thử mới"
+                }:
+                    c["start_block"] = decision["state"]
             cases.append(dict(c, decision=decision))
         return cases
 
@@ -533,6 +541,8 @@ class Value:
             if not c or str(c["revision"]) != str(b.get("revision")):
                 raise ValueError("Hướng đã thay đổi hoặc không thuộc dự án. Tải lại.")
             decision = c.pop("decision")
+            c.pop("start_block", None)
+            limits = c.pop("proposed_limits", None)
             if act == "vh_review":
                 if c.get("started"):
                     raise ValueError("Phép thử đã khóa.")
@@ -571,6 +581,10 @@ class Value:
                     raise ValueError(
                         "Đã có một phép thử đang chạy trong dự án. Đối chiếu kết quả trước."
                     )
+                # Calculated from the live profile under this same BEGIN IMMEDIATE.
+                # Keep old readers safe too: cap/available now hold effective ceilings.
+                c["locked_limits"] = limits
+                c["available"], c["cap"] = limits["hours"], limits["cost"]
                 c["started"] = today
                 c["due"] = (
                     date.fromisoformat(today) + timedelta(days=int(c["days"]))
@@ -584,6 +598,25 @@ class Value:
                 ):
                     raise ValueError("Chỉ kết luận một lần khi đã đến hạn.")
                 c["result"] = dict(direction.outcome(b, c), date=today)
+                post = store.linked_post(db, b, str(raw), c["days"])
+                if post:
+                    linked = db.execute(
+                        "SELECT project FROM vh_sources WHERE brain=? AND kind='content' AND ref=?",
+                        (brain, post["run"]),
+                    ).fetchone()
+                    if linked and linked[0] != pid:
+                        raise ValueError("Bài đăng đã gắn với dự án khác.")
+                    result = c["result"]
+                    store.check_post_values(post, hours=result["hours"], cost=result["cost"])
+                    if c["metric"] == "orders":
+                        store.check_post_values(post, orders=result["actual"])
+                    elif c["metric"] == "margin":
+                        if post["commission"] is None or result["actual"] != post["commission"] - post["cost"]:
+                            raise ValueError("Lãi không khớp số đã đối soát.")
+                    evidence = f"{post['period']} ngày · {post['url']}"[:200]
+                    if result["evidence"] != evidence:
+                        raise ValueError("Mã đối chiếu không khớp bài đăng.")
+                    result["post_result"] = post["id"]
                 state = direction.decide(c, today)["state"]
                 r = c["result"]
                 db.execute(

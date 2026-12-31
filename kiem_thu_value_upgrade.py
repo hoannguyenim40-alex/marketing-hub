@@ -1,4 +1,4 @@
-"""Offline 1.13.0 -> 1.15.1 -> 1.13.0 test. Argument: trusted checkout 1.13.0."""
+"""Offline 1.13.0 -> 1.16.1 -> 1.13.0 test. Argument: trusted checkout 1.13.0."""
 
 from kiem_thu_rnd import Context, pl, Path, sys, types, tempfile
 import sqlite3
@@ -11,7 +11,7 @@ def main(original, temp):
     sys.modules["prior"] = pkg
     from prior import plugin as old
 
-    assert old.VERSION == "1.13.0" and pl.VERSION == "1.16.0"
+    assert old.VERSION == "1.13.0" and pl.VERSION == "1.16.1"
     brain = temp / "brain"
     brain.mkdir()
     data = temp / "data"
@@ -72,7 +72,7 @@ def main(original, temp):
     restored = old.store_mod.Store(backup)
     assert snapshot(restored) == before
     print(
-        "PASS 1.13 -> 1.15 -> 1.13: every existing table unchanged, attached legacy records, backup integrity"
+        "PASS 1.13 -> 1.16.1 -> 1.13: every existing table unchanged, attached legacy records, backup integrity"
     )
 
 

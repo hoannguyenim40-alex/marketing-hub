@@ -148,6 +148,44 @@ async def test(temp, shots):
         assert got == dict(net=200000, cost=20000, hours=3), got
         await f.scroll_into_view_if_needed()
         await shot("5-lay-so")
+        # Exercise the real input/validity behaviour without storing a result.
+        await page.evaluate("""() => {
+          const fixture = document.createElement('form');
+          fixture.id = 'testReading';
+          for (const name of ['actual','cost','hours','evidence','sample']) {
+            const input = document.createElement('input');
+            input.name=name;
+            if(name!=='evidence') input.type='number';
+            fixture.append(input);
+          }
+          const saved = DATA.flow.posts;
+          try {
+            DATA.flow.posts = [
+              {id:61,period:7,product:'A',confirmed:1,orders:8,cost:5000,hours:2,url:'https://test.invalid/A'},
+              {id:62,period:7,product:'B',confirmed:1,orders:null,cost:1000,hours:1,url:'https://test.invalid/B'},
+              {id:63,period:30,product:'C',confirmed:1,orders:9,url:'https://test.invalid/C'},
+              {id:64,period:7,product:'D',confirmed:0,orders:8,url:'https://test.invalid/D'}
+            ];
+            fixture.prepend(valuePostPicker(fixture,'orders',7));
+            document.body.append(fixture);
+          } finally { DATA.flow.posts=saved; }
+        }""")
+        fixture = page.locator("#testReading")
+        source = fixture.locator("select")
+        amount = fixture.locator("[name=actual]")
+        assert await source.locator("option").count() == 3
+        await amount.fill("17")
+        await source.select_option("61")
+        assert await amount.input_value() == "8"
+        assert await fixture.evaluate("el=>new FormData(el).get('post_result')") == "61"
+        await source.select_option("62")
+        assert await amount.input_value() == ""
+        assert (await fixture.locator("[name=evidence]").input_value()).endswith("/B")
+        assert not await fixture.evaluate("el=>el.checkValidity()")
+        await source.select_option("")
+        assert await amount.input_value() == "17" and await amount.is_editable()
+        assert await fixture.evaluate("el=>el.checkValidity()")
+        await fixture.evaluate("el=>el.remove()")
 
         # Giá trị: cộng một bấm
         v = await act(action="vh_create", scope=root, name="Kênh bếp", kind="marketing", goal="Có đơn đều", asset="")

@@ -56,8 +56,22 @@ def profile(db, brain, p):
     return obj
 
 
-def radar_rows(v, brain, pid, paths):
-    rows = v.st.rows(
+class _Reader:
+    """Radar uses the same SQLite snapshot as the project and its acknowledgement."""
+    def __init__(self, db):
+        self.db = db
+
+    def rows(self, sql, args):
+        return [dict(row) for row in self.db.execute(sql, args)]
+
+    def one(self, sql, args):
+        row = self.db.execute(sql, args).fetchone()
+        return dict(row) if row else None
+
+
+def radar_rows(v, brain, pid, paths, db):
+    reader = _Reader(db)
+    rows = reader.rows(
         """SELECT r.id,r.brain FROM vh_sources s JOIN rd_projects r ON s.ref=r.id
        WHERE s.brain=? AND s.project=? AND s.kind='radar' ORDER BY r.id LIMIT 10""",
         (brain, pid),
@@ -66,8 +80,8 @@ def radar_rows(v, brain, pid, paths):
     for row in rows:
         if row["brain"] not in paths:
             continue
-        p = v.rd.project(row["brain"], row["id"])
-        report = v.rd.report(p)
+        p = v.rd.project(row["brain"], row["id"], reader=reader)
+        report = v.rd.report(p, reader=reader)
         a = report["analysis"]
         valid = (
             report["coverage"] == len(p["sources"])
@@ -104,7 +118,7 @@ def radar_rows(v, brain, pid, paths):
     ids = {r["ref"]: r for r in data}
     if len(ids) > 1:
         wild = ",".join("?" for _ in ids)
-        pairs = v.st.rows(
+        pairs = reader.rows(
             f"""SELECT DISTINCT run_id,video_key FROM observations WHERE run_id IN ({wild}) AND observed_at>=?""",
             (*ids, time.time() - 14 * 86400),
         )
@@ -122,11 +136,8 @@ def radar_rows(v, brain, pid, paths):
 def snapshot(v, raw, pid):
     brain, _, paths = v.scope(raw)
     with v.st.db() as db:
-        v.project(db, brain, pid)
-    radar = radar_rows(v, brain, pid, paths)
-    with v.st.db() as db:
         db.execute("BEGIN")
-        return read_snapshot(v, db, brain, pid, radar)
+        return read_snapshot(v, db, brain, pid, paths)
 
 
 def topic_context(cfg):
@@ -137,7 +148,7 @@ def topic_context(cfg):
     )
 
 
-def read_snapshot(v, db, brain, pid, radar):
+def read_snapshot(v, db, brain, pid, paths):
     today = date.today().isoformat()
     p = v.project(db, brain, pid)
     cfg = profile(db, brain, p)
@@ -164,7 +175,8 @@ def read_snapshot(v, db, brain, pid, radar):
         r = c.get("result")
         last = dict(
             case=c["id"],
-            hit=c["decision"]["state"].startswith("Đạt một lần"),
+            hit=c["decision"]["outcome_code"] == "hit",
+            outcome_code=c["decision"]["outcome_code"],
             why=r["lesson"] if r else c["cancelled"]["reason"],
             next=r["next"] if r else "Kiểm tra lại lý do đã dừng trước khi thử tiếp.",
         )
@@ -224,7 +236,7 @@ def read_snapshot(v, db, brain, pid, radar):
         running=active,
         pain=dict(pain) if pain else None,
         net=net,
-        radar=radar,
+        radar=radar_rows(v, brain, pid, paths, db),
     )
 
 
@@ -308,21 +320,15 @@ def action(v, raw, act, b):
         raise ValueError("Brain đã đổi.")
     pid = direction.text(b, "project", 40)
     now = time.time()
-    if act == "vh_feedback":
-        with v.st.db() as db:
-            v.project(db, brain, pid)
-        radar = radar_rows(v, brain, pid, paths)
+    if act in ("vh_feedback", "vh_seen"):
         with v.st.db() as db:
             db.execute("BEGIN IMMEDIATE")
-            return feedback(
-                db, brain, pid, read_snapshot(v, db, brain, pid, radar), b, now
-            )
-    if act == "vh_seen":
-        snap = snapshot(v, raw, pid)
-        marker = foresight.marker(snap)
-        if b.get("mark") != marker:
-            raise ValueError("Dữ liệu đã thay đổi, tải lại trước khi đánh dấu.")
-        with v.st.db() as db:
+            snap = read_snapshot(v, db, brain, pid, paths)
+            if act == "vh_feedback":
+                return feedback(db, brain, pid, snap, b, now)
+            marker = foresight.marker(snap)
+            if b.get("mark") != marker:
+                raise ValueError("Dữ liệu đã thay đổi, tải lại trước khi đánh dấu.")
             db.execute(
                 "INSERT INTO vh_seen VALUES(?,?,?) ON CONFLICT(brain,project) DO UPDATE SET body=excluded.body",
                 (brain, pid, json.dumps(marker)),

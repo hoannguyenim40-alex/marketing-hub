@@ -13,6 +13,31 @@ from datetime import datetime
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
+def linked_post(db, form, brain, days):
+    """Validate a linked reading inside the transaction that records the outcome."""
+    ref = form.get("post_result")
+    if ref in ("", None):
+        return None  # Manual entry, including older clients.
+    if not re.fullmatch(r"[1-9][0-9]{0,18}", str(ref)):
+        raise ValueError("Mã kết quả bài đăng không hợp lệ.")
+    row = db.execute(
+        """SELECT x.*, w.cost, w.period
+           FROM content_results x JOIN result_windows w ON w.result=x.id
+           JOIN content_runs r ON r.id=x.run JOIN published_posts p
+           ON p.run=x.run AND p.url=x.url AND p.version=x.version AND p.brain=r.brain
+           WHERE r.brain=? AND x.id=? AND w.period=? AND w.confirmed=1""",
+        (brain, str(ref), days),
+    ).fetchone()
+    if not row:
+        raise ValueError("Chọn bài đã đối soát, đúng Brain và đúng kỳ đo.")
+    return row
+
+
+def check_post_values(expected, **actual):
+    if any(expected[k] is None or expected[k] != value for k, value in actual.items()):
+        raise ValueError("Thiếu số hoặc số không khớp bài đăng. Chọn lại bài hoặc tự nhập.")
+
+
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_TTL_S = 600
 CODE_MAX_FAILS = 5

@@ -470,15 +470,55 @@ function toPost(text) {
 function toContent(product, question) {
   const f = $("ctNew"); f.product.value = product; f.question.value = question; f.question.closest("details").open = true; show("Hướng nội dung"); f.product.focus(); f.product.select();
 }
-// Số của bài đã đăng, chọn là điền vào biểu mẫu đang mở. Trả về null khi chưa có bài nào có số.
-function postPicker(form, map, days) {
-  const list = DATA?.flow?.posts || []; if (!list.length) return null;
-  const note = el("span", { className: "muted" }), s = el("select", { style: "width:100%;max-width:26rem;min-width:0", onchange: () => {
-    const p = list[s.value]; note.textContent = ""; if (!p) return;
-    for (const [k, v] of Object.entries(map(p))) if (v != null && form.elements[k]) form.elements[k].value = v;
-    note.textContent = [days && +days !== p.period ? `Số này là kỳ ${p.period} ngày, phép thử đo ${days} ngày.` : "", p.confirmed ? "" : "Số tạm tính, chưa đối soát."].filter(Boolean).join(" ");
-  } }, new Option("Tự nhập", ""), ...list.map((p, i) => new Option(`${p.product} · ${p.period} ngày · ${p.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 45)}`, i)));
-  return el("div", { className: "bar" }, el("label", { style: "min-width:0;max-width:100%" }, "Lấy số từ bài đã đăng", s), note);
+function radarPostPicker(form, days) {
+  return postPicker(form, q => ({
+    net:q.commission, views:q.views, cost:q.cost, hours:q.hours, actions:null, measured:null
+  }), days, ["actions","measured"]);
+}
+function valuePostPicker(form, metric, days) {
+  return postPicker(form, q => ({
+    actual:metric==="orders" ? q.orders :
+      metric==="margin" && q.commission!=null && q.cost!=null ? q.commission-q.cost : null,
+    sample:null, hours:q.hours, cost:q.cost, evidence:(q.period+" ngày · "+q.url).slice(0,200)
+  }), days, ["orders","margin"].includes(metric) ? ["sample"] : ["actual","sample"]);
+}
+// A post selection owns its values. Manual drafts belong to a separate source.
+function postPicker(form, map, days, extra = []) {
+  const list = (DATA?.flow?.posts || []).flatMap(p => p.windows || [p])
+    .filter(p => p.confirmed && +days === p.period);
+  if (!list.length) return null;
+  const note = el("span", {className:"muted"});
+  const fields = Object.keys(map(list[0])).filter(k => form.elements[k]);
+  const read = () => Object.fromEntries(fields.map(k => [k, form.elements[k].value]));
+  let manual, selected = "", filled = {};
+  const s = el("select", {name:"post_result", style:"width:100%;max-width:26rem;min-width:0"},
+    new Option("Tự nhập", ""), ...list.map(p => new Option(
+      p.product+" · "+p.period+" ngày · "+p.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 70), String(p.id))));
+  s.onchange = () => {
+    if (s.value === selected) return;
+    if (!selected) manual = read();
+    else if (fields.some(k => form.elements[k].value !== filled[k]) &&
+             !confirm("Đổi bài sẽ bỏ các số vừa nhập thêm cho bài này. Tiếp tục?")) {
+      s.value = selected;
+      return;
+    }
+    const p = list.find(item => String(item.id) === s.value);
+    const values = p ? map(p) : manual;
+    const missing = [];
+    for (const k of fields) {
+      const input = form.elements[k];
+      input.value = values[k] ?? "";
+      input.readOnly = !!p && values[k] != null;
+      if (p && values[k] == null && !extra.includes(k)) missing.push(k);
+    }
+    selected = s.value;
+    filled = read();
+    const message = missing.length ? "Bài này thiếu số liệu. Chọn bài khác hoặc Tự nhập." : "";
+    s.setCustomValidity(message);
+    note.textContent = message || (p ? "Đã đối soát · đúng kỳ đo. Chọn Tự nhập để sửa số." : "");
+  };
+  return el("div", {className:"bar"}, el("label", {style:"min-width:0;max-width:100%"},
+    "Lấy số từ bài đã đăng", s), note);
 }
 function drawContent(d) {
   const on = d.devices.some((x) => x.online), chrome = on ? "" : d.devices.length ? "Chrome chưa kết nối. Mở Chrome đã ghép và bật Tự chạy trong extension, nếu không lượt tìm sẽ nằm chờ." : "Chưa ghép Chrome nên chưa tìm được video. ";
@@ -894,7 +934,7 @@ const research = (() => {
       else if(t.due>Date.now()/1000)x.append(sub("Ghi kết quả từ "+date(t.due)));
       else{
         const f=form("rd_outcome",{trial:t.id},bar(...(t.metric==="profit"?[num("net","Hoa hồng đã đối soát")]:t.metric==="finish"?[num("measured","Xem hết (%)")]:[num("views","Lượt xem",1),num("actions",t.metric==="follow"?"Theo dõi mới":"Lượt chia sẻ")]),num("cost","Chi phí (đồng)"),num("hours","Giờ làm",.01)),bar(field("memo","Điều học được"),el("button",{textContent:"Ghi kết quả"})));
-        const pick=postPicker(f,q=>({net:q.confirmed?q.commission:null,views:q.views,cost:q.cost,hours:q.hours}),t.days);
+        const pick=radarPostPicker(f,t.days);
         if(pick)f.prepend(pick);
         x.append(f);
       }
@@ -1007,7 +1047,7 @@ const valueDesk = (() => {
       p.n?txt(cash(p.net)+" ròng · "+fmt(p.hours)+" giờ ròng · "+p.n+" kỳ đã xác nhận","big"):sub("Chưa có kỳ đã xác nhận."),
       sub("Giá trị ròng = thu tăng thêm + tiền tránh chi - chi phí phát sinh. Giờ tiết kiệm ròng ghi riêng, có thể âm. Không cộng ước lượng hoặc đếm lại tiền đã ghi ở mục khác."),
       ...(d.posts.some(x=>!x.project||x.project===pid)?[el("div",{className:"vhBox"},txt("Bài đã đăng có hoa hồng đối soát","","strong"),
-        sub("Lấy thẳng số đã ghi ở Hướng nội dung. Số 30 ngày tự thay số 7 ngày. Nếu anh đã ghi tay kỳ này thì đừng cộng lần nữa."),
+        sub("Lấy thẳng số đã ghi ở Hướng nội dung. Bấm Thay số cũ để dùng kỳ 30 ngày thay cho kỳ 7 ngày. Nếu anh đã ghi tay kỳ này thì đừng cộng lần nữa."),
         ...d.posts.filter(x=>!x.project||x.project===pid).map(x=>el("p",{},link(x.url,x.product)," · "+x.period+" ngày · "+cash(x.commission-(x.cost||0))+" ",button(x.old?"Thay số cũ":"Cộng vào dự án này","vh_from_post",{project:pid,result:x.id}))))]:[]),
       detail("Ghi một kỳ đo",form("vh_measure",{project:pid},"Lưu kết quả",field("work","Mã công việc duy nhất trên toàn Brain","",150),day("begin","Từ ngày (bao gồm)",ds(yesterday)),day("end","Đến ngày (không bao gồm)",ds(today)),num("revenue","Thu tăng thêm đã đối chiếu (đ)",0),num("saved","Tiền thực sự tránh chi (đ)",0),num("cost","Chi phí phát sinh (đ)",0),num("hours","Giờ tiết kiệm ròng",0,-100000),area("evidence","Chứng từ hoặc phương pháp đối chiếu","",500),label("Đã xác nhận số liệu",el("input",{name:"confirmed",type:"checkbox"})))),
       ...d.measures.filter(x=>x.project===pid).map(x=>el("div",{className:"vhBox"},txt(x.work+" · "+x.begin+" → "+x.end,"","strong"),sub(x.void_reason?"Đã hủy · "+x.void_reason:x.confirmed?"Đã xác nhận":"Ước lượng, chưa cộng"),txt(cash(x.revenue+x.saved-x.cost)+" · "+fmt(x.hours)+" giờ"),sub(x.evidence),
@@ -1091,8 +1131,10 @@ const valueDesk = (() => {
       const cards=x.cases.map(c=>{
         const state=c.decision,meta={project,case:c.id,revision:c.revision};
         const active=c.started&&!c.result&&!c.cancelled;
+        const limits=c.locked_limits||c.proposed_limits;
         const card=el("article",{className:"vhCard"},txt(c.title,"","h3"),txt(state.state,"","strong"),txt(state.trend),sub(c.target+" · "+state.countries.join(", ")+" · "+state.domains+" miền tham khảo · "+state.expired+" nguồn quá hạn"),
           txt(x.metrics[c.metric]+" · "+fmt(c.baseline)+" → "+fmt(c.goal)+" · tối thiểu "+c.minimum+" mẫu"),sub(c.days+" ngày · "+fmt(c.hours)+" giờ · "+cash(c.cost)),
+          sub(limits?(c.started?"Trần đã khóa":"Trần hiện tại")+" · "+fmt(limits.hours)+" giờ · "+cash(limits.cost):"Phép thử cũ chưa lưu trần Brain lúc bắt đầu."),
           ...state.next.map(n=>txt(n)),...state.against.map(n=>txt("Phản chứng · "+n,"bad")),
           detail("Căn cứ và cách áp dụng",txt(c.mechanism),txt(c.adapt),sub(c.risk),txt(c.method),sub("Ghi nhớ · "+(c.anchor?c.anchor.title+" · "+c.anchor.reason:"Chưa chọn")),
               ...c.signals.map(s=>el("p",{},link(s.url,s.market+" · "+s.published)," · "+s.fact+(s.series?" · "+s.series+" "+s.change+(s.unit==="pp"?" điểm phần trăm":"%"):""))),
@@ -1109,7 +1151,7 @@ const valueDesk = (() => {
             const f=form("vh_finish",meta,"Chốt kết quả và lưu bài học",
             num("actual",x.metrics[c.metric],"",c.metric==="margin"?-1e12:0),num("sample","Cỡ mẫu thực tế","",1),num("hours","Giờ đã dùng"),num("cost","Chi thực tế (đ)"),
             field("evidence","Mã đối chiếu"),area("lesson","Điều đã học","",400),area("next","Cách làm lần tới","",400));
-            const pick=postPicker(f,q=>({actual:!q.confirmed?null:c.metric==="orders"?q.orders:c.metric==="margin"&&q.commission!=null?q.commission-(q.cost||0):null,hours:q.hours,cost:q.cost,evidence:(q.period+" ngày · "+q.url).slice(0,200)}),c.days);
+            const pick=valuePostPicker(f,c.metric,c.days);
             if(pick)f.prepend(pick);
             card.append(detail("Đối chiếu kết quả",f));
           }
@@ -1217,7 +1259,9 @@ const valueDesk = (() => {
           const changes=summary.updates;
           const radar=detail("Tín hiệu thị trường · "+changes.length+" nguồn mới hoặc thay đổi",
             sub("Hai kỳ 7 ngày · cùng kênh, tuổi video và định dạng. Mốc 25% dùng để tìm câu hỏi. Chỉ số lượt xem không chứng minh có đơn hàng."),
-            ...changes.map(c=>sub(c.name+" · "+c.market+" · "+(c.previous==null?"chưa có mốc":pct(c.previous))+" → "+pct(c.current))),
+            ...changes.map(c=>sub([c.name,c.market,c.reason,
+              c.removed||c.previous===c.current?"":(c.previous==null?"chưa có mốc":pct(c.previous))+" → "+pct(c.current)
+            ].filter(Boolean).join(" · "))),
             ...summary.groups.map(g=>el("div",{className:"vhBox"},txt(g.topic+" · "+g.platform,"","strong"),txt(g.state),
               ...g.rows.map(r=>sub(r.market+" · "+(r.duplicate?"Có video trùng thị trường":r.valid?pct(r.change):"Cần kiểm tra nguồn")+" · "+r.common+" kênh so sánh được")),
               ...(g.gap?[el("p",{},link(g.gap.url,g.gap.question)," · "+g.gap.videos+" video")]:[]))),

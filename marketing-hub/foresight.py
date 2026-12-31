@@ -30,7 +30,11 @@ def screen(rows, target):
         growth = {r["market"] for r in abroad if r["change"] >= GROWTH}
         declines = {r["market"] for r in abroad if r["change"] < 1}
         local = [r for r in usable if r["market"] == target]
-        gap = next((g for r in local for g in r["gaps"] if g["videos"] >= 2), None)
+        gap = min(
+            (g for r in local for g in r["gaps"] if g["videos"] >= 2),
+            key=lambda g: (-g["videos"], key(g["question"])),
+            default=None,
+        )
         if not growth:
             state = "Thiếu đà tăng có đối chiếu"
         elif declines:
@@ -66,17 +70,69 @@ def screen(rows, target):
 
 
 def marker(snapshot):
-    return {
-        r["ref"]: [
-            r["market"],
-            r["valid"],
-            r["change"],
-            r["common"],
-            r["decision"],
-            [q["question"] for q in r["gaps"]],
+    """Keep the legacy prefix readable on rollback. Never infer missing counts."""
+    mark = {}
+    for r in snapshot["radar"]:
+        gaps = sorted([[key(g["question"]), g["videos"]] for g in r["gaps"]])
+        info = dict(version=2, name=r["name"], platform=r["platform"],
+                    target=snapshot["profile"]["target"], gaps=gaps,
+                    duplicate=bool(r.get("duplicate")))
+        # Scope dismissals to a specific observation cycle. A repeat crossing
+        # after acknowledgement must be visible, even if the old key was skipped.
+        prior = _details(snapshot.get("seen", {}).get(r["ref"]))
+        info["cycle"] = prior.get("cycle", 0) + int(prior.get("gaps") != gaps)
+        mark[r["ref"]] = [
+            r["market"], r["valid"], r["change"], r["common"], r["decision"],
+            [q for q, _ in gaps], info,
         ]
-        for r in snapshot["radar"]
-    }
+    return mark
+
+
+def _details(row):
+    return row[6] if row and len(row) > 6 else {}
+
+
+def changes(mark, seen):
+    updates, changed = [], set()
+    for ref in sorted(mark.keys() | seen.keys()):
+        old, new = seen.get(ref), mark.get(ref)
+        if old == new:
+            continue
+        before, after = _details(old), _details(new)
+        for info in (before, after):
+            if info:
+                changed.add((key(info["name"]), info["platform"]))
+        reasons = []
+        if not new:
+            reasons.append("Đã gỡ nguồn")
+        elif not old:
+            reasons.append("Nguồn mới")
+        elif not before:
+            reasons.append("Mốc cũ chưa lưu số video. Xác nhận lại một lần.")
+        else:
+            if before["target"] != after["target"]:
+                reasons.append(f"Đích {before['target']} → {after['target']}")
+            left, right = dict(before["gaps"]), dict(after["gaps"])
+            for q in sorted(left.keys() | right.keys()):
+                if q not in left:
+                    reasons.append(f"Thêm “{q}” · {right[q]} video")
+                elif q not in right:
+                    reasons.append(f"Không còn trong nhóm đầu · {q}")
+                elif left[q] != right[q]:
+                    reasons.append(f"“{q}” · {left[q]} → {right[q]} video")
+            if old[1] != new[1] or before["duplicate"] != after["duplicate"]:
+                reasons.append("Nguồn hợp lệ" if new[1] else "Cần kiểm tra nguồn")
+            if old[3] != new[3]:
+                reasons.append(f"{old[3]} → {new[3]} kênh")
+            if old[4] != new[4]:
+                reasons.append(f"{old[4]} → {new[4]}")
+        updates.append(dict(
+            name=(after or before).get("name", ref), market=(new or old)[0],
+            previous=old[2] if old and old[1] else None,
+            current=new[2] if new and new[1] else None,
+            reason=" · ".join(reasons), removed=new is None,
+        ))
+    return updates, changed
 
 
 def research_actions(packs, today):
@@ -181,20 +237,7 @@ def evaluate(snapshot, today=None):
     cfg = snapshot["profile"]
     groups = screen(snapshot["radar"], cfg["target"])
     mark = marker(snapshot)
-    new = []
-    changed = set()
-    for r in snapshot["radar"]:
-        prior = snapshot.get("seen", {}).get(r["ref"])
-        if prior != mark[r["ref"]]:
-            changed.add(r["ref"])
-            new.append(
-                dict(
-                    name=r["name"],
-                    market=r["market"],
-                    previous=prior[2] if prior and prior[1] else None,
-                    current=r["change"] if r["valid"] else None,
-                )
-            )
+    new, changed = changes(mark, snapshot.get("seen", {}))
 
     def show(kind, what, why, do="", evidence=None, allow=False):
         a = dict(kind=kind, what=what, why=why, do=do)
@@ -289,9 +332,12 @@ def evaluate(snapshot, today=None):
     if last:
         offer(
             "lesson",
-            "Thử lại độc lập trước khi nhân rộng"
-            if last["hit"]
-            else "Kiểm tra nguyên nhân lần trước",
+            {
+                "over_limit": "Vượt nguồn lực · rà lại giờ và chi phí",
+                "unverified": "Đối soát trần của phép thử cũ",
+            }.get(last.get("outcome_code"),
+                  "Thử lại độc lập trước khi nhân rộng" if last["hit"]
+                  else "Kiểm tra nguyên nhân lần trước"),
             last["why"],
             last["next"],
             last,
@@ -309,7 +355,7 @@ def evaluate(snapshot, today=None):
         if task[0] != "Đọc phản chứng trước":
             offer("research", *task, [task[0], pack])
     for g in groups:
-        if not any(r["ref"] in changed for r in g["rows"]):
+        if (key(g["topic"]), g["platform"]) not in changed:
             continue
         question = g["gap"]["question"] if g["gap"] else ""
         evidence = [
@@ -318,7 +364,9 @@ def evaluate(snapshot, today=None):
             g["state"],
             g["growth"],
             g["declines"],
-            question,
+            key(question),
+            sorted((r["ref"], _details(mark[r["ref"]])["cycle"])
+                   for r in g["rows"] if r["market"] == cfg["target"]),
         ]
         if g["eligible"]:
             offer(
@@ -336,6 +384,9 @@ def evaluate(snapshot, today=None):
                 "Kiểm tra dữ liệu còn thiếu và phản chứng trước khi sản xuất.",
                 evidence,
             )
+    if not groups and any(row["removed"] for row in new):
+        offer("gap", "Đã gỡ nguồn Radar", "Không còn nhóm đối chiếu.",
+              "Kiểm tra lại các nguồn đã gắn.", new)
     if pending:
         return pending[0]
     if dismissed:

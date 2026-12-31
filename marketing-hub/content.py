@@ -654,12 +654,28 @@ class Content:
         return out
 
     def posts(self, brain) -> list:
-        """Số mới nhất của từng bài đã đăng, để phép thử và sổ giá trị lấy lại thay vì nhập lần nữa."""
-        out = {}
-        for x in self.st.rows("SELECT x.id,x.run,x.version,x.hook,x.url,x.views,x.clicks,x.orders,x.commission,x.hours,x.noted,w.period,w.cost,w.confirmed,r.product FROM content_results x "
-                              "JOIN result_windows w ON w.result=x.id JOIN content_runs r ON r.id=x.run WHERE r.brain=? ORDER BY w.period DESC,x.id DESC LIMIT 200", (brain,)):
-            out.setdefault(x["url"], x)
-        return sorted(out.values(), key=lambda x: -x["noted"])[:30]
+        """One menu entry per URL, with each available window kept separate."""
+        rows = self.st.rows(
+            """WITH recent AS (
+                SELECT x.url, MAX(x.noted) AS latest
+                FROM content_results x JOIN content_runs r ON r.id=x.run
+                JOIN result_windows w ON w.result=x.id
+                WHERE r.brain=? GROUP BY x.url ORDER BY latest DESC, x.url LIMIT 30
+            )
+            SELECT x.id,x.run,x.version,x.hook,x.url,x.views,x.clicks,x.orders,
+                   x.commission,x.hours,x.noted,w.period,w.cost,w.confirmed,r.product
+            FROM content_results x JOIN result_windows w ON w.result=x.id
+            JOIN content_runs r ON r.id=x.run JOIN recent ON recent.url=x.url
+            JOIN published_posts p ON p.run=x.run AND p.url=x.url
+                AND p.brain=r.brain AND p.version=x.version
+            WHERE r.brain=? ORDER BY recent.latest DESC,x.url,w.period DESC,x.id DESC""",
+            (brain, brain),
+        )
+        posts = {}
+        for row in rows:
+            entry = posts.setdefault(row["url"], dict(row, windows=[]))
+            entry["windows"].append(row)
+        return list(posts.values())
 
     def edit(self, r, changes: dict):
         """Chủ sửa câu: ra phiên bản mới và phải kiểm lại, phiên bản cũ giữ nguyên."""
