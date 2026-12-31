@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 # Cài bản mới không khởi động lại Javis: bỏ bản cũ của hai module con khỏi bộ nhớ trước khi nạp.
-for _m in ("store", "sources", "content", "drive", "radar", "value"):
+for _m in ("store", "sources", "content", "drive", "radar", "direction", "value"):
     sys.modules.pop(f"{__name__}.{_m}", None)
 
 from . import value, radar, content as content_mod, drive as drive_mod, sources, store as store_mod  # noqa: E402
@@ -1516,7 +1516,7 @@ def register(ctx):
         async def run(args, c):
             args = args if isinstance(args, dict) else {}
             root = str(_brain(c) or "")
-            if root and st.get("brain") != root:
+            if name!="mkt_value" and root and st.get("brain") != root:
                 st.put("brain", root)       # trang web không biết đang ở Brain nào: dùng Brain của lần gọi gần nhất
             if asyncio.iscoroutinefunction(handler):
                 return await handler(args, c)
@@ -1526,12 +1526,14 @@ def register(ctx):
 
     async def value_read(a,c):
         try:
+            if a.get("view")=="directions":
+                return UNTRUSTED + _dump(await asyncio.to_thread(vh.direction_brief, str(_brain(c) or ""), value.field(a,"project",40)))
             return UNTRUSTED + _dump(await asyncio.to_thread(vh.summary, str(_brain(c) or ""), a.get("project")))
         except (OSError, ValueError, TypeError) as e:
             return _dump({"error":str(e)[:240]})
     ctx.register_tool(**tool(
-        "mkt_value", "Chỉ đọc dự án, giá trị, ngân sách ghi sổ và quyết định trong Brain đang làm việc. Không ghi Brain, không quét, không gọi AI hay xuất dữ liệu. Có project thì xem dự án.",
-        value_read, {"project":S}))
+        "mkt_value", "Chỉ đọc dự án, giá trị, ngân sách ghi sổ và quyết định trong Brain đang làm việc. Không ghi Brain, không quét, không gọi AI hay xuất dữ liệu. Có project và view=directions để chỉ xem tối đa 10 hướng, hạn và việc tiếp theo.",
+        value_read, {"project":S,"view":S}))
     ctx.register_tool(**tool(
         "mkt_radar", "Đọc nghiên cứu thị trường đã có trong Brain này. Không quét và không đăng. Không có project thì liệt kê, có project thì xem báo cáo.",
         lambda a,c: UNTRUSTED + _dump(rd.summary(str(_brain(c) or page_brain()), a.get("project"))),

@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import secrets
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from .radar import norm, number
+from . import direction
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS vh_directions(
+ id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, body TEXT NOT NULL, created REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS vh_directions_scope ON vh_directions(brain,project,created);
 CREATE TABLE IF NOT EXISTS vh_projects(
  id TEXT PRIMARY KEY, brain TEXT NOT NULL, name TEXT NOT NULL, name_key TEXT NOT NULL,
  kind TEXT NOT NULL, goal TEXT NOT NULL, asset TEXT NOT NULL, state TEXT NOT NULL,
@@ -349,6 +354,210 @@ class Value:
             (brain, pid),
         )
 
+    def directions(self, db, brain, pid, today):
+        rows = db.execute(
+            "SELECT body FROM vh_directions WHERE brain=? AND project=? ORDER BY created DESC,id DESC",
+            (brain, pid),
+        )
+        project = self.project(db, brain, pid)
+        cases = []
+        for row in rows:
+            c = json.loads(row[0])
+            decision = direction.decide(c, today)
+            if not c.get("started") and (
+                c["context"] != dict(goal=project["goal"], asset=project["asset"])
+                or project["state"] in {"hold", "done"}
+            ):
+                decision.update(ready=False, state="Cần xem lại dự án")
+                decision["next"].insert(
+                    0,
+                    "Xem lại trạng thái, mục tiêu và tài sản hiện tại. Đối chiếu lại trước khi thử.",
+                )
+            cases.append(dict(c, decision=decision))
+        return cases
+
+    def direction_action(self, act, b, raw):
+        brain, token, _ = self.scope(raw)
+        if b.get("scope") != token:
+            raise ValueError("Brain đã đổi.")
+        pid = field(b, "project", 40)
+        today = date.today().isoformat()
+        with self.st.db() as db:
+            db.execute("BEGIN IMMEDIATE" if act != "vh_paths" else "BEGIN")
+            p = self.project(db, brain, pid)
+            cases = self.directions(db, brain, pid, today)
+            if act == "vh_paths":
+                anchors = [
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT id,kind,title,reason,next FROM vh_notes WHERE brain=? AND project=? ORDER BY created DESC LIMIT 100",
+                        (brain, pid),
+                    )
+                ]
+                return dict(
+                    cases=cases,
+                    priority=direction.prioritize(cases),
+                    anchors=anchors,
+                    metrics=direction.METRICS,
+                    seed=direction.SEED,
+                    workflow_seed=direction.WORKFLOW_SEED,
+                    schema=direction.SCHEMA,
+                    today=today,
+                )
+            if act == "vh_propose":
+                if len(cases) >= 60:
+                    raise ValueError("Đã có 60 hướng trong dự án.")
+                c = direction.validate(
+                    dict(b, signals=direction.parse_items(b.get("sources"))), today
+                )
+                if any(norm(x["title"]) == norm(c["title"]) for x in cases) or not norm(
+                    c["title"]
+                ):
+                    raise ValueError("Đặt tên riêng cho mỗi hướng hoặc phiên bản thử.")
+                anchor = field(b, "anchor", 40, False)
+                if anchor:
+                    n = db.execute(
+                        "SELECT kind,title,reason,next FROM vh_notes WHERE brain=? AND project=? AND id=?",
+                        (brain, pid, anchor),
+                    ).fetchone()
+                    if not n:
+                        raise ValueError("Ghi nhớ không thuộc dự án.")
+                    c["anchor"] = dict(n)
+                c.update(
+                    id=slug(),
+                    created=today,
+                    revision=1,
+                    context=dict(goal=p["goal"], asset=p["asset"]),
+                )
+                db.execute(
+                    "INSERT INTO vh_directions VALUES(?,?,?,?,?)",
+                    (
+                        c["id"],
+                        brain,
+                        pid,
+                        json.dumps(c, ensure_ascii=False),
+                        time.time(),
+                    ),
+                )
+                return {"ok": True, "id": c["id"]}
+            cid = field(b, "case", 40)
+            c = next((x for x in cases if x["id"] == cid), None)
+            if not c or str(c["revision"]) != str(b.get("revision")):
+                raise ValueError("Hướng đã thay đổi hoặc không thuộc dự án. Tải lại.")
+            decision = c.pop("decision")
+            if act == "vh_review":
+                if c.get("started"):
+                    raise ValueError("Phép thử đã khóa.")
+                if not c.get("anchor"):
+                    n = db.execute(
+                        "SELECT kind,title,reason,next FROM vh_notes WHERE brain=? AND project=? AND id=?",
+                        (brain, pid, field(b, "anchor", 40)),
+                    ).fetchone()
+                    if not n:
+                        raise ValueError("Cần chọn ghi nhớ thuộc dự án.")
+                    c["anchor"] = dict(n)
+                if b.get("sources"):
+                    c["signals"] = direction.signals(
+                        direction.parse_items(b["sources"]), c["target"], today
+                    )
+                c["review"] = dict(
+                    date=today,
+                    verdict=choice(b, "verdict", {"try", "stop"}),
+                    finding=field(b, "finding", 450),
+                    counter=field(b, "counter", 450),
+                )
+                c["context"] = dict(goal=p["goal"], asset=p["asset"])
+            elif act == "vh_start":
+                if (
+                    not decision["ready"]
+                    or c["context"] != dict(goal=p["goal"], asset=p["asset"])
+                    or p["state"] in ("hold", "done")
+                ):
+                    raise ValueError(
+                        "Xem xét lại căn cứ, trạng thái và nguồn lực trước khi thử."
+                    )
+                if any(
+                    x.get("started") and not x.get("cancelled") and not x.get("result")
+                    for x in cases
+                ):
+                    raise ValueError(
+                        "Đã có một phép thử đang chạy trong dự án. Đối chiếu kết quả trước."
+                    )
+                c["started"] = today
+                c["due"] = (
+                    date.fromisoformat(today) + timedelta(days=int(c["days"]))
+                ).isoformat()
+            elif act == "vh_finish":
+                if (
+                    c.get("cancelled")
+                    or not c.get("started")
+                    or c.get("result")
+                    or today < c["due"]
+                ):
+                    raise ValueError("Chỉ kết luận một lần khi đã đến hạn.")
+                c["result"] = dict(direction.outcome(b, c), date=today)
+                state = direction.decide(c, today)["state"]
+                r = c["result"]
+                db.execute(
+                    "INSERT INTO vh_notes VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        slug(),
+                        brain,
+                        pid,
+                        "lesson",
+                        c["title"],
+                        state + " · " + r["lesson"],
+                        r["evidence"],
+                        r["next"],
+                        time.time(),
+                    ),
+                )
+            elif act == "vh_cancel":
+                if c.get("cancelled") or not c.get("started") or c.get("result"):
+                    raise ValueError("Không có thử nghiệm đang chạy.")
+                reason = field(b, "reason", 400)
+                c["cancelled"] = dict(date=today, reason=reason)
+                db.execute(
+                    "INSERT INTO vh_notes VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        slug(),
+                        brain,
+                        pid,
+                        "lesson",
+                        c["title"],
+                        "Dừng sớm · " + reason,
+                        cid,
+                        "Kiểm tra nguyên nhân trước khi thử lại.",
+                        time.time(),
+                    ),
+                )
+            else:
+                raise ValueError("Thao tác không hợp lệ.")
+            c["revision"] += 1
+            db.execute(
+                "UPDATE vh_directions SET body=? WHERE brain=? AND project=? AND id=?",
+                (json.dumps(c, ensure_ascii=False), brain, pid, cid),
+            )
+            return {"ok": True, "id": cid}
+
+    def direction_brief(self, raw, pid):
+        brain, _, _ = self.scope(raw)
+        with self.st.db() as db:
+            self.project(db, brain, pid)
+            cases = self.directions(db, brain, pid, date.today().isoformat())
+        return [
+            dict(
+                title=c["title"],
+                target=c["target"],
+                state=c["decision"]["state"],
+                next=c["decision"]["next"],
+                metric=direction.METRICS[c["metric"]],
+                due=c.get("due"),
+                lesson=c.get("result", {}).get("lesson"),
+            )
+            for c in cases[:10]
+        ]
+
     def summary(self, raw, pid=None):
         """Explicit tool call in the active Brain. No bulk raw data, no writes."""
         d = self.dashboard(raw)
@@ -373,6 +582,7 @@ class Value:
             notes=self.project_notes(raw, pid),
             links=[l for l in d["links"] if pid in (l["a"], l["b"])][:12],
             opportunities=self.opportunities(raw, pid),
+            directions=self.direction_brief(raw, pid),
         )
 
     def preview(self, raw, pid):
@@ -390,6 +600,15 @@ class Value:
         )
         for n in self.project_notes(raw, pid):
             text += f"\n- {NOTES[n['kind']]} · {n['title']}\n  - Lý do: {n['reason']}\n  - Việc tiếp: {n['next']}\n"
+        briefs = self.direction_brief(raw, pid)
+        if briefs:
+            text += "\n## Định hướng và điều kiện xem lại\n"
+            for item in briefs:
+                text += f"\n- {item['title']} · {item['target']} · {item['state']} · {item['metric']}\n"
+                if item["due"]:
+                    text += "  - Hạn đối chiếu: " + item["due"] + "\n"
+                for step in item["next"]:
+                    text += "  - " + step + "\n"
         text += (
             "\nNguồn chi tiết và số liệu kinh tế vẫn trong kho cục bộ Marketing Hub.\n"
         )
@@ -450,6 +669,15 @@ class Value:
             return self.dashboard(raw, month(b) if b.get("month") else None)
         if token != b.get("scope"):
             raise ValueError("Brain đã đổi. Tải lại mục Giá trị trước khi thao tác.")
+        if action in {
+            "vh_paths",
+            "vh_propose",
+            "vh_review",
+            "vh_start",
+            "vh_finish",
+            "vh_cancel",
+        }:
+            return self.direction_action(action, b, raw)
         if action == "vh_opportunities":
             return self.opportunities(raw, field(b, "project", 40))
         if action == "vh_preview":

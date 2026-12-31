@@ -21,6 +21,8 @@ async def test(temp):
 
     async def serve(route):
         req = route.request
+        if "NEVER_SEND_THIS" in (req.post_data or ""):
+            errors.append("Unexpected raw Brain file")
         if not req.url.startswith("https://test.invalid/ext/marketing-hub/"):
             return await route.fulfill(json={})
         key = req.url.split("marketing-hub/")[1].split("?")[0]
@@ -126,7 +128,11 @@ async def test(temp):
             ):
                 await f.locator("[name=" + key + "]").fill(value)
             await f.get_by_role("button", name="Lưu ghi nhớ").click()
-            await page.get_by_text("Chiến lược · Quyết định mẫu", exact=True).wait_for()
+            await (
+                page.locator("#vhDetail strong")
+                .filter(has_text="Chiến lược · Quyết định mẫu")
+                .wait_for()
+            )
             await page.get_by_role("button", name="Xem trước ghi chú Brain").click()
             await page.get_by_role("button", name="Xác nhận lưu vào Brain").wait_for()
             assert "PRIVATE UI" not in await page.locator("#vhDetail pre").inner_text()
@@ -159,6 +165,100 @@ async def test(temp):
             await f.locator("[name=amount]").fill("5")
             await f.get_by_role("button", name="Lưu ngân sách").click()
             await expect(page.locator("#vhQuota")).to_contain_text("Còn 5")
+            h = page.locator("#vhDirections")
+            await h.get_by_text("Chọn căn cứ từ ghi chú Brain", exact=True).click()
+            await h.locator("input[type=file]").set_input_files(
+                dict(
+                    name="brain.md",
+                    mimeType="text/plain",
+                    buffer="Asset A NEVER_SEND_THIS".encode(),
+                )
+            )
+            reader = h.get_by_placeholder(
+                "Chọn tệp, sau đó bôi đen đúng đoạn muốn dùng."
+            )
+            await expect(reader).to_have_value("Asset A NEVER_SEND_THIS")
+            await reader.evaluate("(el)=>el.setSelectionRange(0,7)")
+            await h.get_by_text("Dùng đoạn đã bôi đen", exact=True).click()
+            f = h.locator("form").filter(
+                has=page.get_by_role("button", name="Lưu căn cứ cục bộ")
+            )
+            await expect(f.locator("[name=reason]")).to_have_value("Asset A")
+            for k, v in [("title", "Asset"), ("evidence", "proof"), ("next", "Try")]:
+                await f.locator("[name=" + k + "]").fill(v)
+            await f.locator("button").click()
+            await expect(
+                page.locator("#vhDetail strong").filter(
+                    has_text="Lợi thế riêng · Asset"
+                )
+            ).to_have_count(1)
+            await h.get_by_text(
+                "Chuẩn bị yêu cầu cho agent đang có", exact=True
+            ).click()
+            await h.get_by_placeholder("Chủ đề công khai cần kiểm chứng").fill(
+                "Public product"
+            )
+            await h.get_by_text("Tạo yêu cầu nghiên cứu", exact=True).click()
+            brief = await h.get_by_label("Yêu cầu cần duyệt").input_value()
+            assert (
+                "Public product" in brief
+                and "Asset A" not in brief
+                and "PRIVATE" not in brief
+            )
+            await h.get_by_text("Đề xuất hướng mới", exact=True).click()
+            form = h.locator("form").filter(
+                has=page.get_by_role("button", name="Lưu hướng để đánh giá")
+            )
+            await form.locator("[name=anchor]").select_option(index=1)
+            await form.get_by_text("Xem mẫu nguồn mua sắm qua video").click()
+            from datetime import date
+
+            src = json.loads(await form.locator("[name=sources]").input_value())
+            for row in src:
+                row["published"] = date.today().isoformat()
+            await form.locator("[name=sources]").fill(json.dumps(src))
+            for k, v in dict(
+                title="Hướng thử",
+                mechanism="Why",
+                adapt="Fit",
+                risk="Price",
+                method="Control",
+                baseline="1",
+                goal="2",
+                minimum="10",
+                available="5",
+                hours="2",
+                cap="100",
+                cost="10",
+            ).items():
+                await form.locator("[name=" + k + "]").fill(v)
+            await form.get_by_text("Lưu hướng để đánh giá", exact=True).click()
+            await h.get_by_text("Cần bổ sung", exact=True).wait_for()
+            await h.get_by_text("Đối chiếu và phản biện", exact=True).click()
+            for k, v in [
+                ("finding", "Fit confirmed"),
+                ("counter", "Try another price"),
+            ]:
+                await h.locator("article [name=" + k + "]").fill(v)
+            await h.locator("article [name=verdict]").select_option("try")
+            await h.get_by_text("Lưu đối chiếu", exact=True).click()
+            await h.get_by_text("Bắt đầu và khóa tiêu chí", exact=True).click()
+            await h.get_by_text("Đang thử", exact=True).wait_for()
+            await h.get_by_text("Dùng dữ liệu ngoài Javis", exact=True).click()
+            async with page.expect_download() as pending:
+                await h.get_by_text("Tải dữ liệu định hướng JSON", exact=True).click()
+            download = await pending.value
+            record = json.loads((await download.path()).read_text(encoding="utf-8"))
+            assert record["cases"][0]["started"] and "NEVER_SEND_THIS" not in str(
+                record
+            )
+            await h.get_by_text("Dừng sớm", exact=True).click()
+            await h.locator("article [name=reason]").fill("Missing data")
+            await h.get_by_text("Dừng thử và ghi lý do").click()
+            await h.get_by_text("Đã dừng sớm", exact=True).wait_for()
+            print(
+                "PASS direction UI: private selection, brief, research, review, start, portable JSON and early stop"
+            )
             await width()
             await page.set_viewport_size({"width": 390, "height": 844})
             await width()

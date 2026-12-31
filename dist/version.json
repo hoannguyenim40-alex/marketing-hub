@@ -1,9 +1,11 @@
 {
  "version": "1.14.0",
- "sha256": "a59a732fb8b0bd58af40b1c6df3575a2031746c059366409a4ddf92bccf9bbfa",
+ "sha256": "9b66bc1e71f5671771ccdaee6f268ed2790fb9b22ac64e7a0f0919a2432e9133",
  "extension": "1.12.0",
  "extension_sha": "46a94bf7abbd61c39a74f371b3c14350ae4b0dae07230e044f841d3aa311a2b0",
  "changes": [
+  "Định hướng tương lai dựa trên bằng chứng quốc tế, thị trường đích và ghi nhớ Brain được chọn.",
+  "Thử có đối chiếu, lưu bài học, giao việc thủ công cho agent sẵn có và xuất JSON dùng độc lập.",
   "Dự án, bản đồ liên kết và cơ hội phần mềm dựa trên dữ liệu đã có.",
   "Ghi quyết định, xem trước và lưu vào Second Brain, đối soát giá trị và ngân sách AI cục bộ.",
   "Không tự gọi AI, không đăng dữ liệu riêng tư; giữ extension 1.12.0."

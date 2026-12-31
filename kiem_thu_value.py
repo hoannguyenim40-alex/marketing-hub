@@ -204,6 +204,9 @@ async def main(tmp):
         "PASS quota separation, no budget assumption, duplicate prevention, correction"
     )
     assert p in await ctx.tools["mkt_value"]({}, ctx)
+    assert "PRIVATE-EVIDENCE" not in await ctx.tools["mkt_value"](
+        {"view": "directions", "project": p}, ctx
+    )
     ctx.vault_root = str(b)
     # The tool uses active Brain; dashboard can select its own Brain through existing settings.
     assert p not in await ctx.tools["mkt_value"]({}, ctx)
