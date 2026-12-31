@@ -2,6 +2,7 @@
 
 from kiem_thu_rnd import Context, pl, Path, sys, types, tempfile
 import sqlite3
+from contextlib import closing
 
 
 def main(original, temp):
@@ -24,7 +25,7 @@ def main(original, temp):
     run, _ = ct.start(dict(product="Bình gốm", sku="X"), str(brain))
 
     def snapshot(st):
-        with sqlite3.connect(st.path) as c:
+        with closing(sqlite3.connect(st.path)) as c:
             names = [
                 t[0]
                 for t in c.execute(
@@ -44,7 +45,10 @@ def main(original, temp):
     before = snapshot(a)
     backup = temp / "backup"
     backup.mkdir()
-    with sqlite3.connect(a.path) as src, sqlite3.connect(backup / a.path.name) as dest:
+    with (
+        closing(sqlite3.connect(a.path)) as src,
+        closing(sqlite3.connect(backup / a.path.name)) as dest,
+    ):
         src.backup(dest)
     b = pl.store_mod.Store(data)
     v = pl.value.Value(b, pl.radar.Radar(b))
