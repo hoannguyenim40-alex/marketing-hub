@@ -79,6 +79,9 @@
   #vh #vhDirections textarea {width:100%}
   #vh #vhDirections > details {margin-block:12px}
   #vh #vhDirections > .vhGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr))}
+  #vhOutlook details {margin-block:12px}
+  #vhOutlook h3 {margin:6px 0;color:var(--value-accent)}
+  #vhOutlook .vhCard {margin-block:9px}
   #vh .vhSubtle {font-size:13px;color:var(--muted)}
 </style>
 <div class="shell"><aside><h1>Marketing Hub</h1><nav role="tablist" id="tabs"></nav><div class="muted" id="extNow"></div><details id="nt"><summary>Ghi chỗ cần sửa</summary><form id="ntf"><textarea class="wide" name="text" rows="3" required aria-label="Chỗ cần sửa" placeholder="Ở mục này muốn đổi gì?"></textarea><button>Ghi lại</button></form></details></aside><main>
@@ -87,7 +90,7 @@
   <div data-tab="Giá trị" id="vh">
     <section class="vhLead">
       <div class="vhHead"><div><h2>Dự án và giá trị</h2><p id="vhBrain" class="muted">Chọn Brain để bắt đầu.</p></div><button id="vhRefresh" type="button">Tải lại</button></div>
-      <p class="muted">Kết nối công việc, nghiên cứu và quyết định. Số liệu cục bộ, chưa tự gọi AI hoặc ghi vào Brain.</p>
+      <p class="muted">Kết nối công việc, nghiên cứu và quyết định. Phân tích cục bộ. Gửi việc cho agent và ghi chú vào Brain cần xác nhận.</p>
       <p id="vhMessage" role="status" aria-live="polite"></p>
       <div id="vhTotals" class="vhStats"></div>
       <details id="vhCreate"><summary>Tạo dự án</summary><form id="vhNew" class="form">
@@ -984,8 +987,8 @@ const valueDesk = (() => {
       const markets=el("input",{maxLength:80,value:"JP, KR, GB"});
       const target=el("input",{maxLength:2,value:"VN"});
       const task=el("textarea",{rows:8,readOnly:true});
-      const agents=el("select",{},new Option("Agent hiện có",""),...AGENTS.map(([name,slug])=>new Option(name,slug)));
-      const agentBox=detail("Chuẩn bị yêu cầu cho agent đang có",sub("Tự chọn thị trường có mô hình đi trước. Dùng tên chủ đề công khai. Hub chỉ tạo yêu cầu để anh xem và chuyển cho agent."),grid(label("Agent",agents),label("Chủ đề",topic),label("Thị trường tham khảo",markets),label("Nơi áp dụng",target)),
+      const agents=el("select",{name:"researchAgent"},new Option("Agent hiện có",""),...AGENTS.map(([name,slug])=>new Option(name,slug)));
+      const agentBox=detail("Chuẩn bị yêu cầu cho agent đang có",sub("Tự chọn thị trường có mô hình đi trước. Dùng tên chủ đề công khai. Có thể chép yêu cầu thủ công hoặc xác nhận gửi một tác vụ trong Javis."),grid(label("Agent",agents),label("Chủ đề",topic),label("Thị trường tham khảo",markets),label("Nơi áp dụng",target)),
           btn("Tạo yêu cầu nghiên cứu",()=>{
             if(!topic.value.trim()){info("Nhập chủ đề công khai trước.",true);return;}
             task.value=[(agents.value?"Gửi "+agents.selectedOptions[0].textContent+". ":"")+"Nghiên cứu "+topic.value.trim()+". Thị trường tham khảo "+markets.value+". Thị trường đích "+target.value+".",
@@ -1065,8 +1068,117 @@ const valueDesk = (() => {
       const save=btn("Tải dữ liệu định hướng JSON",()=>{
         const u=URL.createObjectURL(new Blob([data()],{type:"application/json"}));const a=el("a",{href:u,download:"dinh-huong.json"});a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);
       });
-      box.replaceChildren(heading,facts,...(cards.length?[txt(x.priority,"","strong")]:[]),fromBrain,agentBox,detail("Đề xuất hướng mới",sub("Đặt mức ban đầu và mục tiêu trên cùng một kỳ, cùng đơn vị. Chỉ lưu số liệu đã có căn cứ. Mẫu nguồn được ghi ngày, cần kiểm tra lại khi quá hạn."),newPlan()),
+      const outlook=el("div",{id:"vhOutlook",className:"vhBox"},sub("Đang đối chiếu các nghiên cứu được gắn…"));
+      async function drawOutlook(planBox) {
+        try{
+          const view=await api("vh_outlook",{project});
+          if(scope!==d?.scope||pid!==project||!outlook.isConnected)return;
+          const snap=view.snapshot,cfg=snap.profile,summary=view.summary;
+          const [first,...later]=summary.actions;
+          const pct=v=>v==null?"thiếu mẫu":fmt((v-1)*100)+"%";
+          const method=el("div",{className:"vhCard"},sub("Ưu tiên hiện tại · "+summary.as_of),title(first.what),txt(first.why),txt(first.do));
+          if(cfg.anchor){
+            target.value=cfg.target;
+            method.append(sub("Căn cứ · "+cfg.anchor.title+" · "+cfg.anchor.reason),sub("Giới hạn · "+cfg.boundary+" · "+fmt(cfg.hours)+" giờ · "+cash(cfg.cap)));
+          }
+          if(later.length)method.append(detail("Xem các việc tiếp theo",...later.map(a=>el("div",{className:"vhBox"},txt(a.what,"","strong"),txt(a.why),sub(a.do)))));
+          const plan=planBox.querySelector("form");
+          if(!planBox.querySelector(".vhExample")){
+            const example=btn("Xem mẫu đối chiếu Mỹ, Anh và Việt Nam",()=>{
+              if(plan.elements.sources.value.trim()){info("Đã có nguồn trong phương án. Xác nhận nội dung trước khi đổi mẫu.",true);return;}
+              plan.elements.sources.value=JSON.stringify(view.example,null,2);
+              plan.elements.target.value="VN";
+              if(!plan.elements.title.value)plan.elements.title.value="Kiểm chứng câu hỏi mua hàng bằng sản phẩm thật";
+            });
+            example.classList.add("vhExample");plan.elements.sources.parentElement.before(example);
+          }
+          if(cfg.anchor&&!cfg.changed){
+            const preset=btn("Dùng căn cứ để soạn phép thử",()=>{
+              const pain=snap.pain,g=summary.groups.find(r=>r.eligible);
+              const set=(k,v)=>{if(plan.elements[k]&&!plan.elements[k].value)plan.elements[k].value=v;};
+              if(plan.elements.anchor)plan.elements.anchor.value=cfg.anchor.id;
+              plan.elements.target.value=cfg.target;
+              set("available",cfg.hours);set("cap",cfg.cap);set("risk",cfg.boundary);
+              set("adapt",cfg.anchor.next.slice(0,450));
+              if(pain){
+                set("title",("Giảm công · "+pain.task).slice(0,140));
+                set("mechanism","Kiểm tra thao tác lặp lại trong "+pain.task+".");
+                set("method","So cùng loại công việc trước và sau thay đổi. Tính cả thời gian kiểm tra, sửa và số lần AI. Dừng nếu tăng lỗi.");
+                if(!plan.elements.baseline.value){
+                  plan.elements.metric.value="minutes";
+                  set("baseline",Math.round(pain.minutes/pain.n*100)/100);
+                }
+              }else if(g){
+                set("title",g.topic.slice(0,140));set("mechanism","Kiểm chứng câu hỏi · "+g.gap.question);
+                set("method","Cùng sản phẩm và ưu đãi, thử một minh chứng khác. Đối chiếu đơn hợp lệ với cách hiện tại trong cùng kỳ.");
+              }
+              planBox.open=true;planBox.scrollIntoView({block:"start"});
+            });
+            method.append(preset);
+          }
+          const useAnchor=anchor();
+          if(cfg.anchor)useAnchor.querySelector("select").value=cfg.anchor.id;
+          const profile=detail("Chọn căn cứ và giới hạn của anh",...(x.anchors.length?[
+            form("vh_profile",{project},"Lưu hồ sơ định hướng",useAnchor,field("target","Thị trường đích",cfg.target,2),
+             area("boundary","Điều kiện bắt buộc hoặc lý do phải dừng",cfg.boundary,300),
+             grid(num("hours","Giờ tối đa mỗi phép thử",cfg.hours??"",0.01),num("cap","Chi tối đa mỗi phép thử (đ)",cfg.cap??"")))
+          ]:[sub("Trích một ghi chú Brain hoặc ghi quyết định đầu tiên trong dự án.")]));
+          const changes=summary.updates;
+          const radar=detail("Tín hiệu thị trường · "+changes.length+" nguồn mới hoặc thay đổi",
+            sub("Hai kỳ 7 ngày · cùng kênh, tuổi video và định dạng. Mốc 25% dùng để tìm câu hỏi. Chỉ số lượt xem không chứng minh có đơn hàng."),
+            ...changes.map(c=>sub(c.name+" · "+c.market+" · "+(c.previous==null?"chưa có mốc":pct(c.previous))+" → "+pct(c.current))),
+            ...summary.groups.map(g=>el("div",{className:"vhBox"},txt(g.topic+" · "+g.platform,"","strong"),txt(g.state),
+              ...g.rows.map(r=>sub(r.market+" · "+(r.duplicate?"Có video trùng thị trường":r.valid?pct(r.change):"Cần kiểm tra nguồn")+" · "+r.common+" kênh so sánh được")),
+              ...(g.gap?[el("p",{},link(g.gap.url,g.gap.question)," · "+g.gap.videos+" video")]:[]))),
+            ...(changes.length?[button("Đánh dấu đã xem","vh_seen",{project,mark:summary.mark})]:[]),
+            btn("Mở Nghiên cứu",()=>show("Nghiên cứu")));
+          const dl=btn("Tải hồ sơ để phân tích riêng",()=>{
+            const u=URL.createObjectURL(new Blob([JSON.stringify(snap,null,2)],{type:"application/json"}));
+            const a=el("a",{href:u,download:"ho-so-dinh-huong.json"});a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);
+          });
+          const inbox=el("div",{className:"vhBox"},title("Kết quả từ agent"),
+            sub("Còn "+view.remaining+"/3 phiếu trong 7 ngày của Brain. Kết quả cần anh kiểm tra nguồn trước khi dùng."),
+            btn("Kiểm tra phản hồi",()=>drawOutlook(planBox)));
+          for(const t of view.inbox){
+            const row=el("div",{className:"vhCard"},txt(t.topic+" · "+t.agent,"","strong"),sub(t.status==="waiting"?"Đang chờ · phiếu có hiệu lực 1 giờ":t.status==="approved"?"Đã duyệt":"Chờ kiểm chứng"),
+              ...t.body.map(s=>el("p",{},link(s.url,s.market+" · "+s.published)," · "+s.fact+(s.series?" · "+s.series+" "+s.change+(s.unit==="pp"?" điểm phần trăm":"%"):""))));
+            if(t.status==="review")row.append(button("Duyệt nguồn","vh_moderate",{project,ticket:t.id,verdict:"approved"}));
+            if(t.status==="approved")row.append(btn("Dùng cho hướng mới",()=>{
+              const f=planBox.querySelector("form");
+              if(f.elements.sources.value.trim()){info("Đã có danh sách nguồn trong bản nháp. Kiểm tra trước khi đổi.",true);return;}
+              f.elements.sources.value=JSON.stringify(t.body,null,2);f.elements.target.value=t.target;
+              if(!f.elements.title.value)f.elements.title.value=t.topic;
+              if(cfg.anchor&&f.elements.anchor)f.elements.anchor.value=cfg.anchor.id;
+              planBox.open=true;planBox.scrollIntoView({block:"start"});
+            }));
+            row.append(btn("Bỏ phiếu",()=>{if(confirm("Bỏ phiếu và xóa kết quả này khỏi hộp chờ? Tác vụ đã gửi cho Javis có thể vẫn chạy."))submit("vh_moderate",{project,ticket:t.id,verdict:"discarded"});}));
+            inbox.append(row);
+          }
+          outlook.replaceChildren(method,profile,radar,inbox,detail("Phân tích ngoài Javis",sub("Hồ sơ chứa dữ liệu riêng gồm trích đoạn, kết quả, chi phí và câu hỏi. Chỉ lưu ở nơi anh kiểm soát."),dl));
+        }catch(e){if(outlook.isConnected)outlook.replaceChildren(txt(e.message,"bad"));}
+      }
+      const send=btn("Gửi một lần qua Javis",async()=>{
+        const agent=agents.value;
+        if(!agent||!AGENTS.some(([_,slug])=>slug===agent)){info("Chọn một agent có sẵn trong Brain.",true);return;}
+        const body={project,agent,topic:topic.value.trim(),markets:markets.value.trim(),target:target.value.trim().toUpperCase(),confirmed:true};
+        if(!body.topic||busy||scope!==d?.scope||pid!==project||!agentBox.isConnected){info("Kiểm tra lại chủ đề và dự án.",true);return;}
+        if(!confirm(["Tạo 1 tác vụ AI trên Javis cho "+agent+" trong Brain "+d.brain+"?",body.topic,body.markets+" → "+body.target,
+            "Chỉ chuyển chủ đề, mã thị trường, hướng dẫn và mã phiếu. Agent chạy theo quyền của Javis và có thể dùng quota. Tối đa 6 nguồn, không lặp tự động."].join("\n")))return;
+        send.disabled=true;busy=true;
+        try{
+          const q=await api("vh_ticket",body);
+          if(scope!==d?.scope||pid!==project||!agentBox.isConnected||q.brain!==DATA?.brain_path){info("Brain hoặc dự án đã đổi. Chưa gửi tác vụ. Kiểm tra phiếu đã tạo.",true);return;}
+          const response=await newWake(q,0);
+          if(scope!==d?.scope||pid!==project)return;
+          info(response?.ok?"Javis đã nhận yêu cầu. Kiểm tra phản hồi trong hộp kết quả.":"Chưa xác nhận được Javis đã nhận. Kiểm tra tác vụ trước khi thử lại. Hub không tự gửi lại.",!response?.ok);
+          await drawOutlook(planBox);
+        }catch(e){info(e.message,true);}finally{busy=false;send.disabled=false;}
+      });
+      agentBox.append(sub("Gửi trực tiếp cần hồ sơ đã chọn. Mỗi phiếu được tính khi tạo, kể cả khi gửi lỗi. Hub không biết số token thực của nhà cung cấp."),send);
+      const planBox=detail("Đề xuất hướng mới",sub("Đặt mức ban đầu và mục tiêu trên cùng một kỳ, cùng đơn vị. Chỉ lưu số liệu đã có căn cứ. Mẫu nguồn được ghi ngày, cần kiểm tra lại khi quá hạn."),newPlan());
+      box.replaceChildren(heading,facts,outlook,...(cards.length?[txt(x.priority,"","strong")]:[]),fromBrain,agentBox,planBox,
         ...(cards.length?[grid(...cards),detail("Dùng dữ liệu ngoài Javis",sub("Tệp chứa thông tin dự án, căn cứ, chi phí và kết quả. Chỉ lưu ở nơi riêng tư."),save)]:[sub("Chọn một vấn đề thực tế, tìm tín hiệu ở thị trường đi trước và thử một thay đổi có thể đo.")]));
+      await drawOutlook(planBox);
     }catch(e){if(box.isConnected)box.replaceChildren(txt(e.message,"bad"));}
   }
   async function opportunities(project,box){

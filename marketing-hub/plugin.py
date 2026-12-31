@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 # Cài bản mới không khởi động lại Javis: bỏ bản cũ của hai module con khỏi bộ nhớ trước khi nạp.
-for _m in ("store", "sources", "content", "drive", "radar", "direction", "value"):
+for _m in ("store", "sources", "content", "drive", "radar", "direction", "foresight", "outlook", "value"):
     sys.modules.pop(f"{__name__}.{_m}", None)
 
 from . import value, radar, content as content_mod, drive as drive_mod, sources, store as store_mod  # noqa: E402
@@ -1516,7 +1516,7 @@ def register(ctx):
         async def run(args, c):
             args = args if isinstance(args, dict) else {}
             root = str(_brain(c) or "")
-            if name!="mkt_value" and root and st.get("brain") != root:
+            if name not in {"mkt_value","mkt_future_submit"} and root and st.get("brain") != root:
                 st.put("brain", root)       # trang web không biết đang ở Brain nào: dùng Brain của lần gọi gần nhất
             if asyncio.iscoroutinefunction(handler):
                 return await handler(args, c)
@@ -1524,15 +1524,29 @@ def register(ctx):
         return dict(name=name, description=desc, handler=run,
                     schema={"type": "object", "properties": props, "required": list(required)}, **kw)
 
+    def future_submit(args,c):
+        try:
+            return _dump(value.outlook.submit(vh,str(_brain(c) or ""),args))
+        except (OSError,ValueError,TypeError,OverflowError):
+            return _dump({"error":"Vui lòng kiểm tra Brain, thời hạn phiếu, định dạng và nguồn."})
+    ctx.register_tool(**tool(
+        "mkt_future_submit", "Nộp tối đa 6 nguồn công khai theo phiếu 1 giờ của chủ Brain, chỉ vào hộp chờ duyệt. Không đọc dữ liệu, không tạo việc, không đăng bài.",
+        future_submit, {"ticket":S,"sources":S},["ticket","sources"],min_mode="safe"))
+
     async def value_read(a,c):
         try:
+            if a.get("view")=="outlook":
+                snap=await asyncio.to_thread(value.outlook.snapshot,vh,str(_brain(c) or ""),value.field(a,"project",40))
+                report=value.outlook.foresight.evaluate(snap)
+                return UNTRUSTED+_dump({"focus":report["actions"][0]["what"],"updates":len(report["updates"]),
+                    "markets":[{"topic":g["topic"],"state":g["state"],"growth":g["growth"]} for g in report["groups"][:5]]})
             if a.get("view")=="directions":
                 return UNTRUSTED + _dump(await asyncio.to_thread(vh.direction_brief, str(_brain(c) or ""), value.field(a,"project",40)))
             return UNTRUSTED + _dump(await asyncio.to_thread(vh.summary, str(_brain(c) or ""), a.get("project")))
         except (OSError, ValueError, TypeError) as e:
             return _dump({"error":str(e)[:240]})
     ctx.register_tool(**tool(
-        "mkt_value", "Chỉ đọc dự án, giá trị, ngân sách ghi sổ và quyết định trong Brain đang làm việc. Không ghi Brain, không quét, không gọi AI hay xuất dữ liệu. Có project và view=directions để chỉ xem tối đa 10 hướng, hạn và việc tiếp theo.",
+        "mkt_value", "Chỉ đọc dự án, giá trị, ngân sách ghi sổ và quyết định trong Brain đang làm việc. Không ghi Brain, không quét, không gọi AI hay xuất dữ liệu. Có project và view=outlook để đọc tín hiệu tổng hợp, view=directions để chỉ xem tối đa 10 hướng, hạn và việc tiếp theo.",
         value_read, {"project":S,"view":S}))
     ctx.register_tool(**tool(
         "mkt_radar", "Đọc nghiên cứu thị trường đã có trong Brain này. Không quét và không đăng. Không có project thì liệt kê, có project thì xem báo cáo.",

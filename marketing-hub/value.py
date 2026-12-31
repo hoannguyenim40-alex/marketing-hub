@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .radar import norm, number
-from . import direction
+from . import direction, outlook
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vh_directions(
@@ -143,7 +143,7 @@ class Value:
     def __init__(self, st, rd):
         self.st, self.rd = st, rd
         with st.db() as db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + outlook.DDL)
 
     def project(self, db, brain, pid):
         row = db.execute(
@@ -360,6 +360,7 @@ class Value:
             (brain, pid),
         )
         project = self.project(db, brain, pid)
+        cfg = outlook.profile(db, brain, project)
         cases = []
         for row in rows:
             c = json.loads(row[0])
@@ -372,6 +373,21 @@ class Value:
                 decision["next"].insert(
                     0,
                     "Xem lại trạng thái, mục tiêu và tài sản hiện tại. Đối chiếu lại trước khi thử.",
+                )
+            if (
+                not c.get("started")
+                and cfg["anchor"]
+                and (
+                    cfg["changed"]
+                    or c["target"] != cfg["target"]
+                    or c["hours"] > cfg["hours"]
+                    or c["cost"] > cfg["cap"]
+                )
+            ):
+                decision.update(ready=False, state="Chưa phù hợp với hồ sơ Brain")
+                decision["next"].insert(
+                    0,
+                    "Đối chiếu lại thị trường, mục tiêu, trần thời gian và chi phí trong hồ sơ.",
                 )
             cases.append(dict(c, decision=decision))
         return cases
@@ -600,6 +616,19 @@ class Value:
         )
         for n in self.project_notes(raw, pid):
             text += f"\n- {NOTES[n['kind']]} · {n['title']}\n  - Lý do: {n['reason']}\n  - Việc tiếp: {n['next']}\n"
+        with self.st.db() as db:
+            root, _, _ = self.scope(raw)
+            cfg = outlook.profile(db, root, self.project(db, root, pid))
+        if cfg["anchor"]:
+            text += (
+                "\n## Căn cứ định hướng\n\n- Thị trường: "
+                + cfg["target"]
+                + "\n- Ghi nhớ đã chọn: "
+                + cfg["anchor"]["title"]
+                + "\n- Điều kiện: "
+                + cfg["boundary"]
+                + "\n"
+            )
         briefs = self.direction_brief(raw, pid)
         if briefs:
             text += "\n## Định hướng và điều kiện xem lại\n"
@@ -669,6 +698,14 @@ class Value:
             return self.dashboard(raw, month(b) if b.get("month") else None)
         if token != b.get("scope"):
             raise ValueError("Brain đã đổi. Tải lại mục Giá trị trước khi thao tác.")
+        if action in {
+            "vh_outlook",
+            "vh_profile",
+            "vh_ticket",
+            "vh_moderate",
+            "vh_seen",
+        }:
+            return outlook.action(self, raw, action, b)
         if action in {
             "vh_paths",
             "vh_propose",
