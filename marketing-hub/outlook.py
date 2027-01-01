@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib, json, secrets, time, re
 from datetime import date
 from pathlib import Path
-from . import direction, foresight
+from . import direction, foresight, strategy
 from .store import redact
 
 DDL = """
@@ -180,6 +180,9 @@ def read_snapshot(v, db, brain, pid, paths):
             why=r["lesson"] if r else c["cancelled"]["reason"],
             next=r["next"] if r else "Kiểm tra lại lý do đã dừng trước khi thử tiếp.",
         )
+        if db.execute("SELECT 1 FROM vh_strategy_reviews WHERE brain=? AND project=? AND subject=?",
+                      (brain,pid,strategy.identify(p,"case",c["id"]))).fetchone():
+            last=None
     pains = db.execute(
         """SELECT MIN(id) sample_id,MIN(task) task,COUNT(*) n,ROUND(SUM(minutes),2) minutes FROM vh_open_friction
      WHERE brain=? AND project=? GROUP BY task_key HAVING COUNT(*)>=2 ORDER BY minutes DESC,task_key""",

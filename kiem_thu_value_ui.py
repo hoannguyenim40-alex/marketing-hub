@@ -298,6 +298,25 @@ async def test(temp):
             await width()
             await page.set_viewport_size({"width": 1280, "height": 850})
             assert not requests
+            roadmap = h.locator("#vhStrategy")
+            await roadmap.locator("summary").first.click()
+            await expect(roadmap).to_contain_text("Dừng để kiểm tra")
+            await expect(roadmap.locator(".vhGrid .vhCard")).to_have_count(6)
+            assert await roadmap.locator("option[value=repeat]").count() == 0
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await width()
+            await page.set_viewport_size({"width": 1280, "height": 850})
+            await roadmap.locator("[name=verdict]").select_option("stop")
+            await roadmap.locator("[name=reason]").fill("Sai mã")
+            await roadmap.locator("[name=next]").fill("Khi kiểm tra được ngoại lệ")
+            await roadmap.get_by_text("Ghi quyết định vào dự án", exact=True).click()
+            await expect(page.locator("#vhDetail")).to_contain_text("Sai mã")
+            await roadmap.locator("summary").first.click()
+            await expect(roadmap).to_contain_text("Đã ghi quyết định")
+            assert not requests
+            print(
+                "PASS strategy: six layers, veto, local decision, no dispatch, desktop/mobile"
+            )
             print(
                 "PASS daily decisions, pause, 2 quick entries, vote, undo, resolve, no agent"
             )
@@ -328,7 +347,11 @@ async def test(temp):
             form = h.locator("form").filter(
                 has=page.get_by_role("button", name="Lưu hướng để đánh giá")
             )
-            await form.locator("[name=anchor]").select_option(index=1)
+            assert (
+                await form.locator("[name=anchor]").input_value()
+                == await profile.locator("select[name=anchor]").input_value()
+                != ""
+            )
             assert json.loads(
                 await form.locator("[name=sources]").input_value()
             ) == pl.value.direction.signals(pl.value.direction.SEED, "VN", "2026-12-31")

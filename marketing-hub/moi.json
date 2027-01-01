@@ -1,5 +1,4 @@
 [
- "Radar báo thay đổi số video có cùng câu hỏi, kể cả khi tỷ lệ xem giữ nguyên. Kiểm tra mốc cũ trước khi đánh dấu đã xem.",
- "Khóa trần giờ và chi phí của Brain khi bắt đầu thử. Kết quả, bài học và bản xuất dùng chung giới hạn.",
- "Đổi bài không mang theo số cũ. Chỉ lấy kết quả đã đối soát đúng kỳ và kiểm tra lại trước khi lưu."
+ "Thử nghiệm bản đồ chiến lược theo dự án, tách phép thử thị trường và đo quy trình. Lưu quyết định và điều kiện xét lại.",
+ "Javis có thể đọc bước kiểm tra qua mkt_value, view=strategy. Lọc bài học nội dung theo câu hỏi và liên kết dự án."
 ]

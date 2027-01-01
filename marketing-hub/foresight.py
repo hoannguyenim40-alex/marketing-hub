@@ -198,16 +198,16 @@ def compare_pairs(rows):
     middle = median(diffs)
     extra = sum(r["new_calls"] - r["old_calls"] for r in rows)
     if any(r["quality"] != "pass" for r in rows):
-        outcome = "Dừng và kiểm tra chất lượng"
+        code, outcome = "quality", "Dừng và kiểm tra chất lượng"
     elif len(rows) < 5:
-        outcome = "Chưa đủ 5 cặp"
+        code, outcome = "collect", "Chưa đủ 5 cặp"
     elif saved <= 0 or middle <= 0:
-        outcome = "Chưa có lợi ích thời gian ổn định"
+        code, outcome = "time", "Chưa có lợi ích thời gian ổn định"
     elif extra > 0:
-        outcome = "Cân nhắc chi phí AI tăng thêm"
+        code, outcome = "quota", "Cân nhắc chi phí AI tăng thêm"
     else:
-        outcome = "Thử lại độc lập trước khi mở rộng"
-    return dict(net=saved, median=middle, extra_calls=extra, outcome=outcome)
+        code, outcome = "replicate", "Thử lại độc lập trước khi mở rộng"
+    return dict(code=code, net=saved, median=middle, extra_calls=extra, outcome=outcome)
 
 
 def focus_id(context, kind, evidence):
