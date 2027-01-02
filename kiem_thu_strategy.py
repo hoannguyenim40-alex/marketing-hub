@@ -243,6 +243,42 @@ class Strategy(unittest.TestCase):
         assert self.read()["phase"] == "rejected"
         self.assertRaises(ValueError, self.go, "start", case=cid, revision=3)
 
+    def test_review_requires_current_profile(self):
+        self.profile()
+        report = self.finish()
+        for change in (dict(cap=30), dict(cap=30, hours=4),
+                       dict(cap=30, hours=4, boundary="No uploads")):
+            self.profile(**change)
+            self.assertRaises(ValueError, self.decide, report)
+            report = self.read()
+            assert report["phase"] == "hit"
+        self.decide(report)
+        self.profile()
+        assert self.read()["phase"] == "recorded"
+        assert len(self.store.rows("SELECT * FROM vh_strategy_reviews")) == 1
+
+    def test_review_requires_current_value_even_when_net_positive(self):
+        self.profile()
+        old = self.finish()
+        assert "Chưa có kỳ đo" in str(old["layers"])
+        self.go(
+            "measure",
+            begin=(date.today() - timedelta(days=1)).isoformat(),
+            end=date.today().isoformat(),
+            work="Internal",
+            revenue=0, saved=123456, cost=5, hours=0,
+            evidence="Private voucher", confirmed=True,
+        )
+        current = self.read()
+        assert current["phase"] == old["phase"] == "hit"
+        assert "chưa bù chi phí" in str(current["layers"])
+        assert "123,456" in str(current["layers"])
+        assert "Private voucher" not in str(current)
+        assert "123" not in str(strategy.brief(current))
+        self.assertRaises(ValueError, self.decide, old)
+        self.decide(current)
+        assert self.read()["phase"] == "recorded"
+
     def test_money_guard(self):
         self.profile()
         for i in range(5):

@@ -2,8 +2,10 @@
 
 ## 1.17.0
 
-- Thử nghiệm bản đồ chiến lược theo dự án, tách phép thử thị trường và đo quy trình. Lưu quyết định và điều kiện xét lại.
+- Bản đồ chiến lược theo dự án, tách phép thử thị trường và đo quy trình. Lưu quyết định và điều kiện xét lại.
 - Javis có thể đọc bước kiểm tra qua mkt_value, view=strategy. Lọc bài học nội dung theo câu hỏi và liên kết dự án.
+
+- Từ chối quyết định từ màn hình cũ sau khi đổi giới hạn hoặc số liệu. Cảnh báo khi doanh thu chưa bù chi phí dù tính cả khoản tránh chi thì giá trị ròng không âm.
 
 ## 1.16.1
 

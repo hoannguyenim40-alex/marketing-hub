@@ -1,10 +1,11 @@
 {
  "version": "1.17.0",
- "sha256": "fa1cfe5a7f654f5f342f5ea2cd81125d3882edd0aacad92dd6da8f6bed8c051d",
+ "sha256": "c7548a9408ae9a775915ffa838f5d2bf32bc17ffb1eb771f9ef4128a0cdf9837",
  "extension": "1.12.0",
  "extension_sha": "46a94bf7abbd61c39a74f371b3c14350ae4b0dae07230e044f841d3aa311a2b0",
  "changes": [
-  "Thử nghiệm bản đồ chiến lược theo dự án, tách phép thử thị trường và đo quy trình. Lưu quyết định và điều kiện xét lại.",
-  "Javis có thể đọc bước kiểm tra qua mkt_value, view=strategy. Lọc bài học nội dung theo câu hỏi và liên kết dự án."
+  "Bản đồ chiến lược theo dự án, tách phép thử thị trường và đo quy trình. Lưu quyết định và điều kiện xét lại.",
+  "Javis có thể đọc bước kiểm tra qua mkt_value, view=strategy. Lọc bài học nội dung theo câu hỏi và liên kết dự án.",
+  "Từ chối quyết định từ màn hình cũ sau khi đổi giới hạn hoặc số liệu. Cảnh báo khi doanh thu chưa bù chi phí dù tính cả khoản tránh chi thì giá trị ròng không âm."
  ]
 }

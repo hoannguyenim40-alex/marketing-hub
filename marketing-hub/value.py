@@ -688,21 +688,28 @@ class Value:
             }
             for batch in batches:
                 batch["matched"] = all(row["id"] in bound for row in batch["rows"])
+            money = self.values(db, brain).get(pid)
             report = strategy.assess(
                 p,
                 cfg,
                 cases,
                 batches,
                 outlook.available(db, brain, pid),
-                self.values(db, brain).get(pid),
+                money,
                 today,
                 selected,
+            )
+            # Preserve the pilot's decision key across budget edits. A form,
+            # however, is valid only for the context the reviewer actually saw.
+            decision_key = report["stamp"]
+            report["stamp"] = outlook.foresight.focus_id(
+                decision_key, "review", [p["state"], cfg, money, report["layers"]]
             )
             saved = db.execute(
                 """SELECT n.title,n.reason,n.next FROM vh_strategy_reviews s JOIN vh_notes n
                     ON n.brain=s.brain AND n.project=s.project AND n.id=s.note
                     WHERE s.brain=? AND s.project=? AND s.stamp=?""",
-                (brain, pid, report["stamp"]),
+                (brain, pid, decision_key),
             ).fetchone()
             if saved:
                 report.update(
@@ -733,14 +740,14 @@ class Value:
                     "decision",
                     strategy.VERDICTS[verdict] + " · " + report["name"],
                     field(review, "reason", 400),
-                    report["stamp"],
+                    decision_key,
                     field(review, "next", 400),
                     time.time(),
                 ),
             )
             db.execute(
                 "INSERT INTO vh_strategy_reviews VALUES(?,?,?,?,?,?)",
-                (brain, pid, report["stamp"], note, verdict, selected),
+                (brain, pid, decision_key, note, verdict, selected),
             )
             return {"ok": True, "id": note}
 

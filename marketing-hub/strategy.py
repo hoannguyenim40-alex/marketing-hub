@@ -170,6 +170,19 @@ def assess(p, cfg, cases, batches, available, money, today, selected=""):
         )
         layer("Kết quả", "Chọn một đối tượng để xem riêng từng kết quả.")
     net = None if not money else money["revenue"] + money["saved"] - money["cost"]
+    totals = layers[-1]["lines"]
+    if not money:
+        totals.append("Chưa có kỳ đo giá trị được xác nhận cho dự án.")
+    else:
+        totals.append(
+            f"Lũy kế dự án · doanh thu {money['revenue']:,} đ · "
+            f"chi phí {money['cost']:,} đ · tránh chi {money['saved']:,} đ."
+        )
+        if net >= 0 and money["revenue"] < money["cost"]:
+            totals.append(
+                "Doanh thu chưa bù chi phí. Khoản tránh chi không tạo tiền về. "
+                "Kiểm tra dòng tiền trước khi chi thêm."
+            )
     if not due:
         guard = None
         if p["state"] in ("hold", "done") or not available:

@@ -1,6 +1,8 @@
 # Bản đồ chiến lược Marketing Hub 1.17.0
 
-Bản thử nghiệm ngày 01/01/2027. Mở **Giá trị → chọn dự án → Bản đồ chiến lược** dưới thẻ Hôm nay. Dùng khi cân nhắc có nên đầu tư thêm vào một hướng. Chọn một phương án hoặc một đợt đo để xem. Một phép thử đang chạy được ưu tiên đến khi kết thúc hoặc dừng sớm.
+Mở **Giá trị → chọn dự án → Bản đồ chiến lược** dưới thẻ Hôm nay. Dùng khi cân nhắc có nên đầu tư thêm vào một hướng. Chọn một phương án hoặc một đợt đo để xem. Một phép thử đang chạy được ưu tiên đến khi kết thúc hoặc dừng sớm.
+
+Nếu thay đổi giới hạn, phạm vi được phép hoặc số liệu lũy kế khi bản đồ đang mở, hãy tải lại và đọc trước khi ghi. Quyết định đã lưu vẫn gắn với phép thử cũ. Lũy kế dự án chỉ lấy các kỳ đã xác nhận chưa bị hủy. Khoản tránh chi giúp tính giá trị nhưng không trả được hóa đơn. Kiểm tra tiền thực nhận riêng.
 
 ## 1. Sáu phần của một quyết định
 
