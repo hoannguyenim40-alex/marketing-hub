@@ -321,7 +321,9 @@ class Strategy(unittest.TestCase):
                     (str(n), "Correct" if n == 0 else "Other"),
                 )
         me = ct.start(dict(product="Test", question="correct"), str(self.a))[0]
-        assert ct.lessons(me) == ["Dùng được · Keep"]
+        got = ct.lessons(me)          # câu đúng đứng đầu dù cũ nhất, câu khác có nhãn và không đẩy mất
+        assert got[0] == "Dùng được · Keep" and len(got) == 4
+        assert all(x.startswith("[Khi trả lời câu khác: Other] ") for x in got[1:])
 
     def test_content_question_and_project(self):
         ct = pl.content_mod.Content(self.store)
@@ -344,10 +346,12 @@ class Strategy(unittest.TestCase):
             db.execute("INSERT INTO result_windows VALUES(?,7,NULL,1)", (idx,))
         same = new(" WASH? ")
         assert len(ct.lessons(same)) == 2 and "chưa biết" in ct.lessons(same)[1]
-        assert not ct.lessons(new("How hot?"))
-        assert not ct.lessons(new(""))
+        for q in ("How hot?", ""):
+            got = ct.lessons(new(q))
+            assert len(got) == 2 and all("[Khi trả lời câu khác: Wash?]" in x for x in got)
+        # Gắn bài cũ vào dự án không được làm lượt mới, luôn chưa gắn, mất bài học.
         self.go("source", kind="content", ref=first["id"])
-        assert not ct.lessons(same)
+        assert len(ct.lessons(same)) == 2
         self.go("source", kind="content", ref=same["id"])
         assert len(ct.lessons(same)) == 2
         b = self.go("create", name="other", kind="marketing", goal="test")["id"]

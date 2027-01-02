@@ -152,6 +152,8 @@ def describe(points, tag, project, now):
         answer=tag.get("answer", ""),
         duplicate=bool(tag.get("duplicate")),
         signature=("tag:" if plot else "title:") + key if plot or len(key.split()) >= 5 else "",
+        # Cùng tiêu đề đủ dài thì coi là một nội dung đăng lại. Nhãn tình tiết thủ công không dùng để gộp.
+        clip=norm(re.sub(r"#\S+", "", title)) if len(norm(re.sub(r"#\S+", "", title)).split()) >= 5 else last["video_key"],
         speed=speed,
         ratio=ratio,
         comments=comments,
@@ -257,8 +259,15 @@ def analyse(rows, tags, project, now):
     for key, group in groups.items():
         if key in answered:
             continue
-        gaps.append(dict(question=group[0][0], videos=len({v["key"] for _, v in group}), url=group[0][1]["url"]))
-    gaps.sort(key=lambda q: (-q["videos"], norm(q["question"])))
+        gaps.append(
+            dict(
+                question=group[0][0],
+                videos=len({v["key"] for _, v in group}),
+                clips=len({v["clip"] for _, v in group}),
+                url=group[0][1]["url"],
+            )
+        )
+    gaps.sort(key=lambda q: (-q["clips"], -q["videos"], norm(q["question"])))
     caution = []
     if len(channels) < 3:
         caution.append("Chưa xác định được ba kênh khác nhau.")

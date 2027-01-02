@@ -102,6 +102,14 @@ async def chay(tam: Path):
     await bam("vh_void", scope=so["scope"], kind="measure", record=m["id"], reason="ghi nhầm bài")
     ok("huỷ xong thì cộng lại được", any(q["url"].endswith("/203") for q in (await bam("vh_dashboard"))["posts"]))
 
+    # Hỏi trong chat: đọc danh sách ứng viên, không tạo việc, không lộ mục tiêu
+    viec = st.one("SELECT COUNT(*) n FROM jobs")["n"]
+    ra = await ctx.tools["mkt_value"]({"project": da["id"], "view": "video"}, ctx)
+    ok("Javis đọc được danh sách trong chat", "customer_questions" in ra and "Đèn bàn" in ra and "Có đơn đều" not in ra, ra[:400])
+    ok("lọc theo tên, sai dự án thì báo lỗi", "Đèn bàn" not in await ctx.tools["mkt_value"]({"project": da["id"], "view": "video", "query": "không có"}, ctx)
+       and "error" in await ctx.tools["mkt_value"]({"project": "sai", "view": "video"}, ctx))
+    ok("đọc không tạo việc", st.one("SELECT COUNT(*) n FROM jobs")["n"] == viec)
+
     # 4. Câu hỏi của khách đi theo lượt
     hoi = "Bình này giữ nóng được mấy tiếng?"
     v = await bam("content_start", product="Bình đun", question=hoi)

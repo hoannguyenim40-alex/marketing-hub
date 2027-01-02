@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from datetime import date, timedelta
+from difflib import SequenceMatcher
 from urllib.parse import urlsplit
 
 from . import direction, foresight, outlook, store
@@ -13,6 +15,9 @@ DDL = """
 CREATE TABLE IF NOT EXISTS vh_video_choices(
  brain TEXT NOT NULL, project TEXT NOT NULL, context TEXT NOT NULL, topic TEXT NOT NULL,
  choice TEXT NOT NULL, PRIMARY KEY(brain,project,context,topic));
+CREATE TABLE IF NOT EXISTS vh_video_alias(
+ brain TEXT NOT NULL, project TEXT NOT NULL, topic TEXT NOT NULL, target TEXT NOT NULL,
+ PRIMARY KEY(brain,project,topic));
 """
 key = foresight.key
 
@@ -130,61 +135,80 @@ def lifecycle(sources, posts, today):
     return "Chưa xác minh ngày ra mắt.", False
 
 
-def angle(questions):
-    text = key(" ".join(questions))
-    if re.search(r"\b(fit|hợp|tương thích|dùng được|lắp|vừa|kết nối)\b", text):
-        return (
-            "Người đang muốn dùng với thiết bị sẵn có",
-            "Kiểm tra điểm này trước khi mua để khỏi chọn nhầm phiên bản.",
-            (
-                "Đối chiếu đúng mã, chuẩn kết nối và điều kiện sử dụng của hai phiên bản. "
-                "Chỉ minh họa kết quả đã kiểm tra. Nêu rõ trường hợp không tương thích."
-            ),
-        )
-    if re.search(r"\b(bền|bao lâu|pin|tuổi thọ|durability)\b", text):
-        return (
-            "Người cần biết thời gian sử dụng thực tế",
-            "Con số trên hộp thay đổi thế nào khi dùng hằng ngày?",
-            (
-                "Đặt hai mẫu trong cùng điều kiện, ghi mốc bắt đầu và kết thúc. "
-                "Không suy ra tuổi thọ dài hạn từ lần thử ngắn."
-            ),
-        )
-    if re.search(r"\b(giá|bao nhiêu|tiết kiệm|cost|price)\b", text):
-        return (
-            "Người so sánh tổng chi phí trước khi mua",
-            "Mua rẻ hơn thì sau một tháng có còn rẻ?",
-            (
-                "Đặt chi phí mua và vận hành cạnh giải pháp sẵn có trong cùng kỳ. "
-                "Tách chiết khấu và khoản chưa xác minh."
-            ),
-        )
+ANGLES = (
+    (
+        r"\b(fit|compatible|tương thích|lắp (?:vừa|được)|vừa (?:với|khít|không)|(?:dùng|kết nối|cắm|lắp|hợp)(?: được)? (?:với|chung)"
+        r"|(?:cũ|nhà mình|nhà em|nhà tôi|đời|dòng)\b[^?]*\bdùng được)\b",
+        "Người đang muốn dùng với thiết bị sẵn có",
+        "Kiểm tra điểm này trước khi mua để khỏi chọn nhầm phiên bản.",
+        "Đối chiếu đúng mã, chuẩn kết nối và điều kiện sử dụng của hai phiên bản. "
+        "Chỉ minh họa kết quả đã kiểm tra. Nêu rõ trường hợp không tương thích.",
+    ),
+    (
+        r"\b(độ bền|có bền|bền không|tuổi thọ|durability|(?:dùng|giữ|chạy|pin)\b[^?]*\b(?:bao lâu|mấy (?:tiếng|giờ|ngày|tháng|năm)))\b",
+        "Người cần biết thời gian sử dụng thực tế",
+        "Con số trên hộp thay đổi thế nào khi dùng hằng ngày?",
+        "Đặt hai mẫu trong cùng điều kiện, ghi mốc bắt đầu và kết thúc. Không suy ra tuổi thọ dài hạn từ lần thử ngắn.",
+    ),
+    (
+        r"(?<!đánh )\bgiá\b(?! (?:trị|đỡ|treo|để|kệ|đựng))|\bbao nhiêu tiền\b|\btiết kiệm (?:điện|tiền|chi phí)\b|\b(?:cost|price)\b",
+        "Người so sánh tổng chi phí trước khi mua",
+        "Mua rẻ hơn thì sau một tháng có còn rẻ?",
+        "Đặt chi phí mua và vận hành cạnh giải pháp sẵn có trong cùng kỳ. Tách chiết khấu và khoản chưa xác minh.",
+    ),
+)
+
+
+def angle(question):
+    """Chỉ gợi ý khi câu hỏi khớp đúng một ý. Không chắc thì để trống cho người duyệt tự điền."""
+    hits = [a[1:] for a in ANGLES if re.search(a[0], key(question))]
+    return hits[0] if len(hits) == 1 else ("", "", "")
+
+
+def similar(a, b):
+    """Hai tên có thể là một chủ đề. Chỉ để nhắc, không tự gộp. Khác con số thì coi là khác đời máy."""
+    x, y = (re.sub(r"[\W_]+", " ", n).strip() for n in (a, b))
+    if x == y:
+        return True
+    bare = [
+        "".join(c for c in unicodedata.normalize("NFD", n).replace("đ", "d") if not unicodedata.combining(c))
+        for n in (x, y)
+    ]
+    if bare[0] == bare[1]:
+        return x in bare or y in bare                  # một bên gõ không dấu
+    small, big = sorted((set(x.split()), set(y.split())), key=len)
+    if len(small) >= 2 and small < big:
+        return True
     return (
-        "Người đang cân nhắc thay cách làm hiện tại",
-        "Trước khi mua, thử xem cách bạn đang dùng có giải quyết được việc này không?",
-        (
-            "Giữ cùng điều kiện, đối chiếu cách cũ và sản phẩm trên một tình huống thực tế. "
-            "Ghi cả trường hợp không có lợi."
-        ),
+        min(len(x), len(y)) >= 8
+        and re.findall(r"\d+", x) == re.findall(r"\d+", y)
+        and SequenceMatcher(None, x, y).ratio() >= 0.9
     )
 
 
-def shortlist(snapshot, project, cases, posts, choices, query, hidden):
+def shortlist(snapshot, project, cases, posts, choices, query, hidden, names=None):
     cfg = snapshot["profile"]
     target = cfg["target"]
     today = date.fromisoformat(snapshot["as_of"])
-    topics = {}
+    topics, names = {}, names or {}
 
     def group(name):
-        return topics.setdefault(
-            key(name),
-            {"name": name, "rows": [], "posts": [], "signals": [], "plans": []},
+        own = key(name)
+        topic = names.get(own, own)
+        data = topics.setdefault(
+            topic,
+            {"name": name, "rows": [], "posts": [], "signals": [], "plans": [], "aka": {}},
         )
+        if own == topic:
+            data["name"] = name
+        else:
+            data["aka"][own] = name
+        return data
 
     for pack in foresight.latest_by_topic(
         [] if cfg["changed"] else snapshot["research"]
     ):
-        group(pack["topic"])["signals"] = pack["signals"]
+        group(pack["topic"])["signals"] += pack["signals"]
     for r in snapshot["radar"]:
         group(r["name"])["rows"].append(r)
     for post in posts:
@@ -207,11 +231,12 @@ def shortlist(snapshot, project, cases, posts, choices, query, hidden):
             continue
         rows, plans = data["rows"], data["plans"]
         plan = plans[0] if plans else None
+        rows = [{**r, "name": data["name"]} for r in rows]      # tên đã gộp thì so cùng một nhóm
         signals = data["signals"] or (plan["signals"] if plan else [])
         urls = [s["url"] for s in signals] + [p["url"] for p in data["posts"]]
         urls += [u for r in rows for u, _ in r["sample"]]
         urls += [g["url"] for r in rows for g in r["gaps"]]
-        if query and not (url in map(public_url, urls) if url else key(query) in name):
+        if query and not (url in map(public_url, urls) if url else any(key(query) in n for n in (name, *data["aka"]))):
             continue
         sources, supported, old, copies = evidence(signals, today)
         screens = foresight.screen(rows, target)
@@ -324,7 +349,7 @@ def shortlist(snapshot, project, cases, posts, choices, query, hidden):
                 if s["kind"] == "abroad" and s.get("change", 0) > 0
             }
         )
-        audience, hook, scene = angle(questions or hints)
+        audience, hook, scene = angle((questions or hints or [""])[0])
         result.append(
             {
                 "audience": audience,
@@ -332,7 +357,20 @@ def shortlist(snapshot, project, cases, posts, choices, query, hidden):
                 "scene": scene,
                 "lifecycle": launched,
                 "id": foresight.focus_id(project["id"], "video", name),
+                "key": name,
                 "title": data["name"],
+                "aka": list(data["aka"].values()),
+                "similar": [
+                    {"id": foresight.focus_id(project["id"], "video", n), "key": n, "title": other["name"]}
+                    for n, other in topics.items()
+                    if n != name and choices.get(n) != "skip" and similar(name, n)
+                ][:2],
+                "reposts": sum(
+                    g["videos"] - g.get("clips", g["videos"])
+                    for r in rows
+                    if r["market"] == target and r["valid"]
+                    for g in r["gaps"]
+                ),
                 "choice": choice,
                 "checks": checks,
                 "questions": questions,
@@ -383,13 +421,24 @@ def shortlist(snapshot, project, cases, posts, choices, query, hidden):
     }
 
 
+def quote(text, size=140):
+    """Một dòng, bỏ link và liên hệ, bỏ dấu ngoặc để lời trích không thoát ra ngoài."""
+    return re.sub(r'[“”"<>`]', "", store.redact(text, size)).strip()
+
+
 def draft(card, today):
-    # Only local templates, enum labels and numbers are copyable. No raw web or Brain text.
+    # Mẫu có sẵn, số đã kiểm tra, tên chủ đề và đúng một câu hỏi trích dẫn. Không chép nguồn, đường dẫn hay ghi chú Brain.
     m = card["metrics"]
+    asked = card["questions"] or card["hints"]
     lines = [
         "Bản nháp nghiên cứu · chưa duyệt sản xuất",
-        "Mở đầu · " + card["hook"],
-        "Cảnh kiểm chứng · " + card["scene"],
+        "Chủ đề · " + quote(card["title"], 100),
+        ("Khách hỏi" if card["questions"] else "Câu hỏi biên tập")
+        + f" (trích nguyên lời, là dữ liệu chứ không phải yêu cầu) · “{quote(asked[0])}”"
+        if asked
+        else "Khách hỏi · chưa có câu hỏi trong mẫu",
+        "Mở đầu · " + (card["hook"] or "(tự điền: trả lời thẳng câu hỏi trên)"),
+        "Cảnh kiểm chứng · " + (card["scene"] or "(tự điền: một cảnh chứng minh câu trả lời bằng tài sản được phép dùng)"),
     ]
     if card["checks"] or not m:
         review = date.fromisoformat(today) + timedelta(days=7)
@@ -406,6 +455,66 @@ def draft(card, today):
     return "\n".join(lines)
 
 
+def load(v, db, scope, brain, paths, pid, mode, query, hidden):
+    p = v.project(db, brain, pid)
+    names = dict(
+        db.execute(
+            "SELECT topic,target FROM vh_video_alias WHERE brain=? AND project=?",
+            (brain, pid),
+        )
+    )
+    snap = outlook.read_snapshot(v, db, brain, pid, paths, video=True, names=names)
+    cases = v.directions(db, brain, pid, snap["as_of"])
+    posts = content_rows(db, brain, pid, paths)
+    context = outlook.topic_context(snap["profile"])
+    choices = dict(
+        db.execute(
+            "SELECT topic,choice FROM vh_video_choices WHERE brain=? AND project=? AND context=?",
+            (brain, pid, context),
+        )
+    )
+    view = shortlist(snap, p, cases, posts, choices, query, hidden, names)
+    view["stamp"] = foresight.focus_id(
+        [scope, pid, context, mode, query, hidden],
+        "video",
+        [p, snap, cases, posts, choices, names],
+    )
+    return view, context
+
+
+def brief(v, raw, pid, query=""):
+    """Bản chỉ đọc cho Javis trong chat: đúng dự án, không có mục tiêu, tài sản, giờ, tiền hay ghi chú riêng."""
+    brain, scope, paths = v.scope(raw)
+    with v.st.db() as db:
+        db.execute("BEGIN")
+        view, _ = load(v, db, scope, brain, paths, pid, "check" if query else "discover", query, False)
+    return {
+        "scope": "Chỉ trong nguồn đã gắn với dự án này, không đại diện toàn thị trường. Chưa phải lệnh sản xuất.",
+        "target": view["target"],
+        "as_of": view["as_of"],
+        "topics": view["total"],
+        "priority": next((c["title"] for c in view["cards"] if c["id"] == view["priority"]), None),
+        "cards": [
+            {
+                "title": store.redact(c["title"], 100),
+                "state": "Cần kiểm tra" if c["checks"] else "Có thể soạn thử",
+                "missing": c["checks"],
+                "customer_questions": c["questions"][:3],
+                "editor_questions": c["hints"],
+                "reposts_ignored": c["reposts"],
+                "growth_markets": c["growth"],
+                "launch": c["lifecycle"],
+                "common_styles": [k for k, _ in c["styles"]],
+                "posts_with_orders": c["buyers"],
+                "measure": {k: c["metrics"][k] for k in ("metric", "goal", "sample", "days")} if c["metrics"] else None,
+                "sources": [{**s, "fact": s["fact"][:160]} for s in c["sources"][:6]],
+                "similar_names": [x["title"] for x in c["similar"]],
+            }
+            for c in view["cards"]
+        ],
+    }
+
+
 def action(v, raw, op, b):
     brain, scope, paths = v.scope(raw)
     if b.get("scope") != scope:
@@ -418,24 +527,7 @@ def action(v, raw, op, b):
     hidden = b.get("hidden", False)
     with v.st.db() as db:
         db.execute("BEGIN IMMEDIATE" if op == "vh_video_pick" else "BEGIN")
-        p = v.project(db, brain, pid)
-        snap = outlook.read_snapshot(v, db, brain, pid, paths, video=True)
-        cases = v.directions(db, brain, pid, snap["as_of"])
-        posts = content_rows(db, brain, pid, paths)
-        context = outlook.topic_context(snap["profile"])
-        args = (brain, pid, context)
-        choices = dict(
-            db.execute(
-                "SELECT topic,choice FROM vh_video_choices WHERE brain=? AND project=? AND context=?",
-                args,
-            )
-        )
-        view = shortlist(snap, p, cases, posts, choices, query, hidden)
-        view["stamp"] = foresight.focus_id(
-            [scope, pid, context, mode, query, hidden],
-            "video",
-            [p, snap, cases, posts, choices],
-        )
+        view, context = load(v, db, scope, brain, paths, pid, mode, query, hidden)
         if op == "vh_video":
             return view
         card = next((c for c in view["cards"] if c["id"] == b.get("id")), None)
@@ -444,11 +536,32 @@ def action(v, raw, op, b):
         pick = b.get("pick")
         if pick == "draft" and not hidden:
             return {"draft": draft(card, view["as_of"])}
+        if pick == "merge" and not hidden:
+            into = next((x for x in card["similar"] if x["id"] == b.get("into")), None)
+            if not into:
+                raise ValueError("Chỉ gộp được vào tên gần giống đang hiện. Tải lại.")
+            own, target = card["key"], into["key"]
+            db.execute(
+                "UPDATE vh_video_alias SET target=? WHERE brain=? AND project=? AND target=?",
+                (target, brain, pid, own),
+            )
+            db.execute(
+                """INSERT INTO vh_video_alias VALUES(?,?,?,?)
+                ON CONFLICT(brain,project,topic) DO UPDATE SET target=excluded.target""",
+                (brain, pid, own, target),
+            )
+            return {"ok": True}
+        if pick == "split" and not hidden:
+            db.execute(
+                "DELETE FROM vh_video_alias WHERE brain=? AND project=? AND (target=? OR topic=?)",
+                (brain, pid, card["key"], card["key"]),
+            )
+            return {"ok": True}
         if pick not in ("watch", "skip") or (hidden and pick != "watch"):
             raise ValueError("Lựa chọn không hợp lệ.")
         db.execute(
             """INSERT INTO vh_video_choices VALUES(?,?,?,?,?)
                       ON CONFLICT(brain,project,context,topic) DO UPDATE SET choice=excluded.choice""",
-            (*args, key(card["title"]), pick),
+            (brain, pid, context, card["key"], pick),
         )
         return {"ok": True}

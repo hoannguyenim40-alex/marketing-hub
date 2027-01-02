@@ -1,6 +1,6 @@
 # Marketing Hub cho Javis OS
 
-**1.18.0 · Bản thử** — [Tìm dự án video](marketing-hub/TIM-DU-AN-VIDEO.md) · [Kiểm thử và ảnh giao diện](KIEM-THU-1.18.0.md)
+**1.18.1** — [Tìm dự án video](marketing-hub/TIM-DU-AN-VIDEO.md) · [Kiểm thử và ảnh giao diện](KIEM-THU-1.18.1.md)
 
 **1.17.0** · [Bản đồ chiến lược và lộ trình](marketing-hub/CHIEN-LUOC.md) · [Kiểm thử 1.17.0](KIEM-THU-1.17.0.md) · [Bản 1.16.1](KIEM-THU-1.16.1.md). Chọn Giá trị → dự án → Bản đồ chiến lược. Sao lưu dữ liệu và Brain trước khi cài thử. Nút cập nhật đọc main. Khi thử nhánh riêng, dùng tệp ZIP của đúng nhánh.
 

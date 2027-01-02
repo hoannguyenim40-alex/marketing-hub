@@ -907,7 +907,7 @@ const research = (() => {
       sub("Nhãn tự động dựa trên chữ trong tiêu đề. Mở từng video và xác nhận tình tiết ở phần Bằng chứng."),
       h("Các nhóm giống nhau"),...(a.repeated.length?a.repeated.map(g=>el("div",{},txt(g.name),sub((g.verified?"Theo nhãn thủ công":"Theo tiêu đề")+" · "+g.count+" video · "+g.channels+" kênh"),bar(...g.urls.map((u,i)=>link(u,"Mẫu "+(i+1)))))):[sub("Chưa có nhóm trùng rõ trong mẫu.")]),
       h("Câu hỏi cần kiểm tra"),sub("Chỉ hiện câu hỏi đã đọc và chưa được đánh dấu đã giải đáp. Đây là gợi ý kiểm chứng."),
-      ...a.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video",...(sample?[]:[btn("Dùng để thử",()=>{const f=document.getElementById("rdHyp"); f.value=g.question;f.focus();})," ",btn("Tìm hướng nội dung",()=>toContent(p.name,g.question))]))),
+      ...a.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video"+(g.clips<g.videos?", "+g.clips+" nội dung khác nhau":""),...(sample?[]:[btn("Dùng để thử",()=>{const f=document.getElementById("rdHyp"); f.value=g.question;f.focus();})," ",btn("Tìm hướng nội dung",()=>toContent(p.name,g.question))]))),
       h("Điều có thể làm nhận định sai"),txt(a.counter),
       ...a.contrasts.map((x,i)=>el("p",{},i?"Kênh tăng chậm hơn · ":"Tỷ số tốc độ cao nhất · ",link(x.url,x.title), " · "+x.channel+" · "+val(x.ratio,"×"))),...a.caution.map(sub));
     board.replaceChildren(top,evidence);
@@ -1232,10 +1232,11 @@ const valueDesk = (() => {
               ...c.questions.map(q=>txt("Khách hỏi · "+q)),...c.hints.map(q=>sub("Câu hỏi biên tập · "+q)));
             const card=el("article",{className:"vhCard"},
               txt((c.choice==="watch"?"ĐANG THEO DÕI · ":"")+(c.checks.length?"CẦN KIỂM TRA":"CÓ THỂ SOẠN THỬ"),"muted","small"),
-              title(c.title),txt(c.audience),txt(c.questions[0]||"Chưa xác định câu hỏi của khách tại "+r.target,"","strong"),
+              title(c.title),...(c.aka.length?[sub("Đã gộp · "+c.aka.join(", "))]:[]),...(c.audience?[txt(c.audience)]:[]),txt(c.questions[0]||"Chưa xác định câu hỏi của khách tại "+r.target,"","strong"),
               sub((c.growth.length?"Ghi nhận tăng theo kỳ ở "+c.growth.join(", ")+". ":"Chưa xác minh đà tăng. ")+c.lifecycle),
               sub(c.styles.length?"Góc thường gặp trong mẫu · "+c.styles.map(([k,n])=>k+" ("+n+")").join(", "):"Chưa đủ dữ liệu về góc thường gặp."),
-              txt("Cảnh thử · "+c.scene),
+              c.scene?txt("Cảnh thử · "+c.scene):sub("Cảnh thử · chưa rõ khách muốn hỏi ý nào, anh tự điền trong đề bài."),
+              ...(c.reposts?[sub("Đã bỏ "+c.reposts+" bản đăng lại khi đếm câu hỏi.")]:[]),
               sub(c.buyers?c.buyers+" bài cùng tên trong 180 ngày có đơn đã đối soát. Cần kiểm tra đúng mã hàng.":"Chưa có bài đối soát có đơn trong mẫu 180 ngày."),
               txt("Giả thuyết thu tiền · "+(m?.metric==="Liên hệ phù hợp"?"Tư vấn theo nhu cầu đã xác minh.":"Affiliate nếu có chương trình phù hợp. Tính hoa hồng sau hoàn đơn và chi phí.")),
               sub(m?fmt(m.hours)+" giờ · "+cash(m.cost)+" · "+m.metric+" ≥ "+fmt(m.goal)+" · tối thiểu "+m.sample+" mẫu trong "+m.days+" ngày.":"Chưa chốt giờ, chi phí và chỉ số thử."),
@@ -1244,20 +1245,24 @@ const valueDesk = (() => {
               ...(c.checks.length?[detail("Còn thiếu ("+c.checks.length+")",...c.checks.map(x=>txt(x))),txt(c.checks[0])]:[]),
               draftBox);
             let busy=false;
-            async function pick(action){
+            async function pick(action,into){
               if(busy||!valid())return;
               busy=true;
               try{
-                const res=await api("vh_video_pick",{...args,id:c.id,stamp:r.stamp,pick:action});
+                const res=await api("vh_video_pick",{...args,id:c.id,stamp:r.stamp,pick:action,...(into?{into}:{})});
                 if(!valid())return;
-                if(res.draft)draftBox.replaceChildren(txt(c.title+" · xem trước","","strong"),sub("Bản chép chỉ gồm mẫu và chỉ tiêu. Tự điền tên, mã và tình huống sau khi kiểm tra."),el("pre",{textContent:res.draft}),copy("Chép đề bài đã lọc",()=>res.draft));
-                else await findVideo(action==="watch"?"Đã giữ theo dõi trong dự án.":"Đã bỏ qua. Có thể khôi phục ở mục đã bỏ qua.");
+                if(res.draft)draftBox.replaceChildren(txt(c.title+" · xem trước","","strong"),sub("Gồm mẫu có sẵn, chỉ tiêu, tên chủ đề và một câu hỏi trích nguyên lời. Đọc lại và điền mã hàng trước khi dùng."),el("pre",{textContent:res.draft}),copy("Chép đề bài đã lọc",()=>res.draft));
+                else await findVideo(action==="merge"?"Đã gộp trong danh sách này. Tên gốc ở các mục khác giữ nguyên.":action==="split"?"Đã tách lại các tên.":action==="watch"?"Đã giữ theo dõi trong dự án.":"Đã bỏ qua. Có thể khôi phục ở mục đã bỏ qua.");
               }catch(e){if(valid())videoList.replaceChildren(txt(e.message,"bad"),btn("Tải lại danh sách",()=>findVideo()));}
               finally{busy=false;}
             }
             const acts=el("div",{className:"vhForm"});
             if(args.hidden||c.choice!=="watch")acts.append(btn(args.hidden?"Khôi phục và theo dõi":"Giữ theo dõi",()=>pick("watch")));
             if(!args.hidden)acts.append(btn("Soạn đề bài thử",()=>pick("draft")),btn("Bỏ qua",()=>pick("skip")));
+            if(!args.hidden){
+              for(const x of c.similar)acts.append(sub("Tên gần giống · "+x.title+". Nếu là cùng một chủ đề thì gộp để đủ căn cứ."),btn("Gộp vào “"+x.title+"”",()=>pick("merge",x.id)));
+              if(c.aka.length)acts.append(btn("Tách các tên đã gộp",()=>pick("split")));
+            }
             card.append(acts);list.append(card);
           }
         }catch(e){if(valid())videoList.replaceChildren(txt(e.message,"bad"));}
@@ -1449,7 +1454,7 @@ const valueDesk = (() => {
   }
   async function opportunities(project,box){
     try {const x=await api("vh_opportunities",{project});if(pid!==project||!box.isConnected)return;
-      box.replaceChildren(...(x.market.length?x.market.map(r=>el("div",{className:"vhBox"},txt(r.title+" · "+r.decision,"","strong"),txt(r.why),sub(r.samples+" quan sát · "+r.channels+" kênh"),...r.caution.map(sub),...r.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video")),detail("Ghi thành cơ hội",form("vh_note",{project,kind:"opportunity"},"Lưu cơ hội",field("title","Tên cơ hội",r.title,180),area("reason","Giả thuyết cần kiểm chứng",r.why,800),area("evidence","Nguồn và căn cứ",r.source,400),area("next","Thử nghiệm nhỏ và tiêu chí đạt","",400))))):[sub("Chưa gắn một nghiên cứu đã có.")]));}
+      box.replaceChildren(...(x.market.length?x.market.map(r=>el("div",{className:"vhBox"},txt(r.title+" · "+r.decision,"","strong"),txt(r.why),sub(r.samples+" quan sát · "+r.channels+" kênh"),...r.caution.map(sub),...r.gaps.map(g=>el("p",{},link(g.url,g.question)," · "+g.videos+" video"+(g.clips<g.videos?", "+g.clips+" nội dung khác nhau":""))),detail("Ghi thành cơ hội",form("vh_note",{project,kind:"opportunity"},"Lưu cơ hội",field("title","Tên cơ hội",r.title,180),area("reason","Giả thuyết cần kiểm chứng",r.why,800),area("evidence","Nguồn và căn cứ",r.source,400),area("next","Thử nghiệm nhỏ và tiêu chí đạt","",400))))):[sub("Chưa gắn một nghiên cứu đã có.")]));}
     catch(e){info(e.message,true);}
   }
   async function preview(project){

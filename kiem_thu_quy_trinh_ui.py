@@ -196,6 +196,26 @@ async def test(temp, shots):
         assert not await page.get_by_role("button", name="Cộng vào dự án này").count()
         await shot("6-gia-tri", "#vhDetail")
 
+        # Tìm dự án video: tên gần giống, gộp, đề bài riêng từng chủ đề, tách lại
+        extra, _ = ct.start(dict(product="Nồi đã đăng 500ml", question="Có rửa máy được không?"), str(brain))
+        await act(action="vh_source", scope=root, project=v["id"], kind="content", ref=extra["id"])
+        await opened("Giá trị")
+        box = page.locator("#vhVideo")
+        await box.locator("summary").first.click()
+        await page.wait_for_function("() => document.querySelectorAll('#vhVideo article').length === 2")
+        first = box.locator("article", has=page.get_by_text("Nồi đã đăng 500ml", exact=True)).first
+        await first.get_by_role("button", name="Soạn đề bài thử").click()
+        draft = await first.locator("pre").inner_text()
+        assert "Nồi đã đăng 500ml" in draft and "“Có rửa máy được không?”" in draft and "tự điền" in draft, draft
+        await shot("7-tim-du-an", "#vhVideo")
+        await first.get_by_role("button", name="Gộp vào").click()
+        await page.wait_for_function("() => document.querySelectorAll('#vhVideo article').length === 1")
+        assert "Đã gộp · Nồi đã đăng 500ml" in await box.inner_text()
+        await shot("8-da-gop", "#vhVideo")
+        await box.get_by_role("button", name="Tách các tên đã gộp").click()
+        await page.wait_for_function("() => document.querySelectorAll('#vhVideo article').length === 2")
+        assert not [u for u in posts if "remind" in u or "task" in u], posts
+
         for tab in ("Tổng quan", "Hướng nội dung", "Nghiên cứu", "Giá trị"):
             await page.set_viewport_size({"width": 390, "height": 844})
             await opened(tab)

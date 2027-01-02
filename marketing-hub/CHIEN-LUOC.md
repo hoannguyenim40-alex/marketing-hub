@@ -30,7 +30,7 @@ Mục tiêu dài hạn là tích lũy những câu hỏi có bằng chứng riê
 
 Thử so hai cách trả lời cùng một câu hỏi. Giữ sản phẩm, ưu đãi, nhóm khách và kỳ đo tương đương. Đo liên hệ đủ điều kiện hoặc đơn đã đối soát trên cùng mẫu số. Nếu thiếu nhóm đối chứng, ghi giới hạn khi kết luận. Lượt xem tăng có thể đi cùng đơn giảm. Kiểm tra giá và tồn kho trước khi quy cho cách kể.
 
-**Lọc bài học trong 1.17.** Hướng nội dung chỉ lấy lại quan sát trong cùng Brain, cùng liên kết dự án và câu hỏi khớp sau chuẩn hóa chữ hoa, Unicode và khoảng trắng. Hai lượt chưa liên kết có thể so với nhau. Hai câu hỏi bỏ trống cũng có thể khớp. Nên gắn lượt vào dự án và điền câu hỏi cụ thể. Các mẫu khác sản phẩm chỉ dùng để học cách kể. Phần này chưa suy luận các diễn đạt đồng nghĩa hay tự nhận diện nguyên nhân bán được.
+**Bài học từ 1.18.1.** Hướng nội dung lấy lại quan sát trong cùng Brain. Đúng sản phẩm rồi đúng câu hỏi đứng trước. Bài học trả lời câu khác hoặc không gắn câu hỏi vẫn giữ và có nhãn, không bị loại. Hai lượt gắn vào hai dự án khác nhau không đọc của nhau. Lượt chưa gắn dự án đọc được bài học của cả Brain, vì lượt mới luôn bắt đầu ở trạng thái chưa gắn. Các mẫu khác sản phẩm chỉ dùng để học cách kể. Phần này chưa suy luận các diễn đạt đồng nghĩa hay tự nhận diện nguyên nhân bán được.
 
 ## 3. Hướng quy trình và sản phẩm phần mềm
 

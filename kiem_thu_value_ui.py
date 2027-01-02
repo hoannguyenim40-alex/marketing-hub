@@ -341,6 +341,7 @@ async def test(temp):
                 await profile.get_by_text("Dùng cho hướng mới", exact=True).count() == 0
             )
             await profile.get_by_text("Duyệt nguồn", exact=True).click()
+            await expect(profile.get_by_text("Dùng cho hướng mới", exact=True)).to_have_count(1)
             video = h.locator("#vhVideo")
             await video.locator("summary").first.click()
             await expect(video.locator("article")).to_have_count(1)

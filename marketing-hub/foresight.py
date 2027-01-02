@@ -31,8 +31,9 @@ def screen(rows, target):
         declines = {r["market"] for r in abroad if r["change"] < 1}
         local = [r for r in usable if r["market"] == target]
         gap = min(
-            (g for r in local for g in r["gaps"] if g["videos"] >= 2),
-            key=lambda g: (-g["videos"], key(g["question"])),
+            # Một clip đăng lại ở nhiều kênh chỉ là một lần hỏi. Dữ liệu cũ chưa có clips thì dùng videos.
+            (g for r in local for g in r["gaps"] if g.get("clips", g["videos"]) >= 2),
+            key=lambda g: (-g.get("clips", g["videos"]), key(g["question"])),
             default=None,
         )
         if not growth:

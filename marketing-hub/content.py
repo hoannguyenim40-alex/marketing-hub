@@ -608,8 +608,8 @@ class Content:
         return out
 
     def lessons(self, r):
-        """Limit historical evidence to the same Brain, project binding and question."""
-        # Read membership and observations in one snapshot. Filter before LIMIT so
+        """Bài học cùng Brain. Đúng sản phẩm rồi đúng câu hỏi đứng trước, phần còn lại giữ và ghi nhãn. Hai dự án khác nhau không đọc của nhau."""
+        # Read membership and observations in one snapshot. Rank before LIMIT so
         # unrelated questions cannot evict the relevant lesson from the sample.
         with self.st.db() as db:
             db.execute("BEGIN")
@@ -628,15 +628,19 @@ class Content:
             ).fetchone()
             if not me:
                 return []
-            where = f"r.brain=? AND {scope} IS ? AND mh_question({ask})=?"
-            args = (r["brain"], me["project_id"], me["ask"])
+            # Lượt mới luôn chưa gắn dự án, nên chỉ chặn khi cả hai đã gắn vào hai dự án khác nhau.
+            db.create_function("mh_plain", 1, _plain)
+            where = f"r.brain=? AND ({scope} IS NULL OR ? IS NULL OR {scope}=?)"
+            order = f"mh_plain(r.product)=? DESC,mh_question({ask})=? DESC"
+            args = (r["brain"], me["project_id"], me["project_id"], _plain(me["product"]), me["ask"])
+            spec += f",mh_question({ask}) ask,{ask} question"
             rated = db.execute(
-                f"SELECT r.*,{spec} FROM content_runs r WHERE {where} AND r.rating<>'' ORDER BY r.finished DESC LIMIT 60",
+                f"SELECT r.*,{spec} FROM content_runs r WHERE {where} AND r.rating<>'' ORDER BY {order},r.finished DESC LIMIT 60",
                 args,
             ).fetchall()
             done = db.execute(
                 f"SELECT x.*,w.period,w.cost,r.product,r.sku,r.variant,{spec} FROM content_results x JOIN result_windows w ON w.result=x.id "
-                f"JOIN content_runs r ON x.run=r.id WHERE {where} AND w.confirmed=1 ORDER BY w.period DESC,x.id DESC LIMIT 200",
+                f"JOIN content_runs r ON x.run=r.id WHERE {where} AND w.confirmed=1 ORDER BY {order},w.period DESC,x.id DESC LIMIT 200",
                 args,
             ).fetchall()
 
@@ -655,7 +659,13 @@ class Content:
                 "",
                 "[Cùng sản phẩm, khác mã hoặc thông số] ",
                 f"[Từ sản phẩm khác: {x['product']}] ",
-            )[k]
+            )[k] + (
+                ""
+                if x["ask"] == me["ask"]
+                else f"[Khi trả lời câu khác: {store_mod.redact(x['question'], 80)}] "
+                if x["ask"]
+                else "[Không gắn câu hỏi] "
+            )
 
         out, seen, count = [], set(), {}
         for k in (0, 1, 2):

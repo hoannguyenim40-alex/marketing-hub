@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.18.1
+
+- Bài học cũ quay lại với AI: đúng sản phẩm và đúng câu hỏi đứng trước, câu khác có nhãn. Gắn bài vào dự án không còn làm mất bài học.
+- Clip đăng lại ở nhiều kênh chỉ tính một lần hỏi, không đẩy chủ đề lên ưu tiên.
+- Tìm dự án video: đề bài có tên chủ đề và câu hỏi của khách, chưa chắc ý thì để trống. Nhắc tên gần giống để gộp hoặc tách.
+- Hỏi được trong chat Javis qua mkt_value, view=video. Chỉ đọc.
+
 ## 1.18.0
 
 - Giá trị → Tìm dự án video. Khám phá hoặc kiểm tra theo tên và URL đã gắn, xem tối đa ba chủ đề.

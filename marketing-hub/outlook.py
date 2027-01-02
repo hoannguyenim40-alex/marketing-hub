@@ -69,7 +69,7 @@ class _Reader:
         return dict(row) if row else None
 
 
-def radar_rows(v, brain, pid, paths, db, *, video=False):
+def radar_rows(v, brain, pid, paths, db, *, video=False, names=None):
     reader = _Reader(db)
     rows = reader.rows(
         """SELECT r.id,r.brain FROM vh_sources s JOIN rd_projects r ON s.ref=r.id
@@ -108,6 +108,7 @@ def radar_rows(v, brain, pid, paths, db, *, video=False):
                     dict(
                         question=redact(g["question"], 160),
                         videos=g["videos"],
+                        clips=g["clips"],
                         url=g["url"],
                     )
                     for g in a["gaps"][:3]
@@ -133,7 +134,8 @@ def radar_rows(v, brain, pid, paths, db, *, video=False):
         used = {}
         for item in pairs:
             current = ids[item["run_id"]]
-            k = (foresight.key(current["name"]), current["platform"], item["video_key"])
+            topic = foresight.key(current["name"])
+            k = ((names or {}).get(topic, topic), current["platform"], item["video_key"])
             first = used.setdefault(k, current)
             if current["market"] != first["market"]:
                 for entry in (first, current):
@@ -156,7 +158,7 @@ def topic_context(cfg):
     )
 
 
-def read_snapshot(v, db, brain, pid, paths, *, video=False):
+def read_snapshot(v, db, brain, pid, paths, *, video=False, names=None):
     today = date.today().isoformat()
     p = v.project(db, brain, pid)
     cfg = profile(db, brain, p)
@@ -247,7 +249,7 @@ def read_snapshot(v, db, brain, pid, paths, *, video=False):
         running=active,
         pain=dict(pain) if pain else None,
         net=net,
-        radar=radar_rows(v, brain, pid, paths, db, video=video),
+        radar=radar_rows(v, brain, pid, paths, db, video=video, names=names),
     )
 
 

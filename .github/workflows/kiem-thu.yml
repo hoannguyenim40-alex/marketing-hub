@@ -46,6 +46,10 @@ jobs:
       - run: python -X utf8 kiem_thu_strategy.py
       - run: git worktree add --detach ../prior-1.16.1 eb31f2688a9a458eeb868e51e67df546238b9c24
       - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.16.1
+      - run: git worktree add --detach ../prior-1.17 92ae6b3576dded8d677f60e075efa423807fc8a4
+      - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.17
+      - run: git worktree add --detach ../prior-1.18 e85e34824e327bb664c63390d3e075b1469606a4
+      - run: python -X utf8 kiem_thu_115_upgrade.py ../prior-1.18
 
   giao_dien:
     runs-on: ubuntu-latest

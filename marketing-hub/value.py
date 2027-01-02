@@ -414,7 +414,7 @@ class Value:
                     samples=report["samples"],
                     channels=report["channels"],
                     gaps=[
-                        {k: q[k] for k in ("question", "videos", "url")}
+                        {k: q[k] for k in ("question", "videos", "clips", "url")}
                         for q in report["gaps"][:3]
                     ],
                 )
