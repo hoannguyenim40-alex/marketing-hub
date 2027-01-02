@@ -357,4 +357,7 @@ class Strategy(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # The cross-platform strategy job also covers video decisions.
+    from kiem_thu_video import Video  # noqa: F401
+
     unittest.main()

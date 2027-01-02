@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .radar import norm, number
-from . import direction, outlook, strategy, store
+from . import direction, outlook, strategy, store, video
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vh_strategy_reviews(
@@ -155,7 +155,7 @@ class Value:
     def __init__(self, st, rd):
         self.st, self.rd = st, rd
         with st.db() as db:
-            db.executescript(SCHEMA + outlook.DDL)
+            db.executescript(SCHEMA + outlook.DDL + video.DDL)
 
     def project(self, db, brain, pid):
         row = db.execute(
@@ -911,6 +911,8 @@ class Value:
             "vh_cancel",
         }:
             return self.direction_action(action, b, raw)
+        if action in ("vh_video", "vh_video_pick"):
+            return video.action(self, raw, action, b)
         if action in ("vh_strategy","vh_strategy_review"):
             return self.strategy_view(raw,field(b,"project",40),field(b,"selected",64,False),
                       b if action=="vh_strategy_review" else None)

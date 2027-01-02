@@ -74,6 +74,8 @@
   #vh .vhForm label {display:grid;gap:3px}
   #vh .vhForm :is(input,select,textarea),#vh button {max-width:100%;min-width:0}
   #vh pre {white-space:pre-wrap;background:var(--soft);padding:12px;border-radius:8px;max-height:360px;overflow:auto}
+  #vhVideo {overflow-wrap:anywhere}
+  #vhVideo .vhGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
   #vh .vhProgress {height:9px;accent-color:var(--value-accent);width:100%}
   #vh #vhDirections :is(details,form,label,textarea,input,select,article) {min-width:0;max-width:100%}
   #vh #vhDirections textarea {width:100%}
@@ -1171,6 +1173,95 @@ const valueDesk = (() => {
       const save=btn("Tải dữ liệu định hướng JSON",()=>{
         const u=URL.createObjectURL(new Blob([data()],{type:"application/json"}));const a=el("a",{href:u,download:"dinh-huong.json"});a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);
       });
+      const videoMode=sel("videoMode","Cách tìm",[["discover","Khám phá"],["check","Kiểm tra"]]).querySelector("select");
+      const videoQuery=el("input",{maxLength:450,placeholder:"Tên sản phẩm hoặc URL HTTPS đã lưu"});
+      const videoHidden=el("input",{type:"checkbox"});
+      const videoList=el("div",{role:"status"});
+      const need=el("input",{maxLength:140,placeholder:"Ví dụ · Người thuê nhà cần giảm tiền điện"});
+      const video=detail("Tìm dự án video",
+        sub("Dùng dữ liệu đã gắn với dự án này. Không gọi AI, truy cập liên kết hay tạo lịch."),
+        el("div",{className:"vhForm"},grid(label("Cách tìm",videoMode),label("Tên hoặc đường dẫn",videoQuery)),
+          el("div",{className:"bar"},btn("Tìm trong dự án",()=>findVideo()),label(" Xem mục đã bỏ qua ",videoHidden))),
+        videoList,
+        detail("Thiếu nguồn? Chuẩn bị yêu cầu nghiên cứu",
+          sub("Nhập nhu cầu công khai, không cần tên sản phẩm. Kiểm tra nội dung và tự xác nhận nếu muốn gửi."),
+          el("div",{className:"vhForm"},label("Nhóm khách và nhu cầu",need),
+            btn("Điền vào phiếu để xem trước",()=>{
+              if(!need.value.trim()||!currentVideo())return;
+              if(topic.value&&topic.value!==need.value.trim()&&!confirm("Thay chủ đề đang nhập?"))return;
+              topic.value=need.value.trim();task.value="";agentBox.open=true;topic.focus();
+            }))));
+      video.id="vhVideo";
+      videoQuery.disabled=true;
+      let videoRequest=0;
+      const currentVideo=()=>video.isConnected&&d?.scope===scope&&pid===project;
+      function resetVideo(){
+        ++videoRequest;
+        videoQuery.disabled=videoMode.value!=="check";
+        videoList.replaceChildren(sub("Bấm Tìm trong dự án để xem lựa chọn mới."));
+      }
+      videoQuery.oninput=resetVideo;
+      videoQuery.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();findVideo();}};
+      videoMode.onchange=()=>{resetVideo();if(videoQuery.disabled)findVideo();else videoQuery.focus();};
+      videoHidden.onchange=()=>findVideo();
+      video.ontoggle=()=>{if(video.open&&!videoList.childElementCount)findVideo();};
+      async function findVideo(message=""){
+        if(!currentVideo())return;
+        const seq=++videoRequest,valid=()=>seq===videoRequest&&currentVideo();
+        const args={project,mode:videoMode.value,query:videoQuery.value.trim(),hidden:videoHidden.checked};
+        if(args.mode==="check"&&!args.query){videoList.replaceChildren(sub("Nhập tên hoặc dán URL đã lưu."));return;}
+        videoList.replaceChildren(sub("Đang đối chiếu nguồn trong dự án…"));
+        try{
+          const r=await api("vh_video",args);
+          if(!valid())return;
+          const head=el("div",{className:"vhLead vhCard"},
+            txt(r.priority?"Ưu tiên kiểm chứng · "+r.cards[0].title:args.hidden?"Các mục đã bỏ qua":"Chưa chọn hướng ưu tiên","","strong"),
+            sub(r.target+" · "+r.cards.length+"/"+r.matched+" kết quả · "+r.total+" chủ đề trong mẫu · "+r.hidden+" đã bỏ qua"),
+            sub("Phạm vi tối đa 10 Radar (14 ngày), 10 phiếu được duyệt, 100 dòng Hướng nội dung và phương án đã phản biện. Không đại diện toàn thị trường."),
+            txt("Mục tiêu · "+r.goal),sub("Tài sản kiểm chứng · "+(r.asset||"Chưa ghi")));
+          videoList.replaceChildren(...(message?[txt(message)]:[]),head);
+          if(!r.cards.length)videoList.append(txt(args.hidden?"Chưa có mục phù hợp.":r.total?"Không khớp dữ liệu đang xem. Thử tên khác hoặc xem mục đã bỏ qua.":"Gắn Nghiên cứu hoặc Hướng nội dung vào dự án, hoặc duyệt nguồn. Có thể bắt đầu từ nhu cầu ở dưới."));
+          const list=grid();
+          videoList.append(list);
+          for(const c of r.cards){
+            const m=c.metrics, draftBox=el("div");
+            const proof=detail("Nguồn và giới hạn",
+              sub("Chỉ tính nguồn trong 180 ngày. Ngoài kỳ · "+c.old+" · Dẫn lại hoặc trùng · "+c.copies+". Khác tên miền chưa chứng minh độc lập."),
+              ...c.sources.map(s=>txt([s.kind,s.market,s.origin,s.date].join(" · ")+" — "+s.fact)),
+              ...c.radar.map(s=>sub([s.platform,s.market,s.observed,s.ratio==null?"Chưa đủ mẫu":fmt((s.ratio-1)*100)+"% so với kỳ trước",s.url].filter(Boolean).join(" · "))),
+              ...c.questions.map(q=>txt("Khách hỏi · "+q)),...c.hints.map(q=>sub("Câu hỏi biên tập · "+q)));
+            const card=el("article",{className:"vhCard"},
+              txt((c.choice==="watch"?"ĐANG THEO DÕI · ":"")+(c.checks.length?"CẦN KIỂM TRA":"CÓ THỂ SOẠN THỬ"),"muted","small"),
+              title(c.title),txt(c.audience),txt(c.questions[0]||"Chưa xác định câu hỏi của khách tại "+r.target,"","strong"),
+              sub((c.growth.length?"Ghi nhận tăng theo kỳ ở "+c.growth.join(", ")+". ":"Chưa xác minh đà tăng. ")+c.lifecycle),
+              sub(c.styles.length?"Góc thường gặp trong mẫu · "+c.styles.map(([k,n])=>k+" ("+n+")").join(", "):"Chưa đủ dữ liệu về góc thường gặp."),
+              txt("Cảnh thử · "+c.scene),
+              sub(c.buyers?c.buyers+" bài cùng tên trong 180 ngày có đơn đã đối soát. Cần kiểm tra đúng mã hàng.":"Chưa có bài đối soát có đơn trong mẫu 180 ngày."),
+              txt("Giả thuyết thu tiền · "+(m?.metric==="Liên hệ phù hợp"?"Tư vấn theo nhu cầu đã xác minh.":"Affiliate nếu có chương trình phù hợp. Tính hoa hồng sau hoàn đơn và chi phí.")),
+              sub(m?fmt(m.hours)+" giờ · "+cash(m.cost)+" · "+m.metric+" ≥ "+fmt(m.goal)+" · tối thiểu "+m.sample+" mẫu trong "+m.days+" ngày.":"Chưa chốt giờ, chi phí và chỉ số thử."),
+              sub("Dừng nếu giải pháp hiện tại đã đủ hoặc vượt giới hạn."),proof,
+              ...(m?[detail("Cách thử và rủi ro",txt(m.method),sub(m.risk))]:[]),
+              ...(c.checks.length?[detail("Còn thiếu ("+c.checks.length+")",...c.checks.map(x=>txt(x))),txt(c.checks[0])]:[]),
+              draftBox);
+            let busy=false;
+            async function pick(action){
+              if(busy||!valid())return;
+              busy=true;
+              try{
+                const res=await api("vh_video_pick",{...args,id:c.id,stamp:r.stamp,pick:action});
+                if(!valid())return;
+                if(res.draft)draftBox.replaceChildren(txt(c.title+" · xem trước","","strong"),sub("Bản chép chỉ gồm mẫu và chỉ tiêu. Tự điền tên, mã và tình huống sau khi kiểm tra."),el("pre",{textContent:res.draft}),copy("Chép đề bài đã lọc",()=>res.draft));
+                else await findVideo(action==="watch"?"Đã giữ theo dõi trong dự án.":"Đã bỏ qua. Có thể khôi phục ở mục đã bỏ qua.");
+              }catch(e){if(valid())videoList.replaceChildren(txt(e.message,"bad"),btn("Tải lại danh sách",()=>findVideo()));}
+              finally{busy=false;}
+            }
+            const acts=el("div",{className:"vhForm"});
+            if(args.hidden||c.choice!=="watch")acts.append(btn(args.hidden?"Khôi phục và theo dõi":"Giữ theo dõi",()=>pick("watch")));
+            if(!args.hidden)acts.append(btn("Soạn đề bài thử",()=>pick("draft")),btn("Bỏ qua",()=>pick("skip")));
+            card.append(acts);list.append(card);
+          }
+        }catch(e){if(valid())videoList.replaceChildren(txt(e.message,"bad"));}
+      }
       const mapBody=el("div",{id:"vhStrategyBody",role:"status"});
       const map=detail("Bản đồ chiến lược",sub("Xem từng phép thử hoặc đợt đo. Thẻ Hôm nay vẫn theo dõi việc đang chạy. Mở bản đồ không gọi AI."),mapBody);
       map.id="vhStrategy";
@@ -1328,7 +1419,7 @@ const valueDesk = (() => {
             row.append(btn("Bỏ phiếu",()=>{if(confirm("Bỏ phiếu và xóa kết quả này khỏi hộp chờ? Tác vụ đã gửi cho Javis có thể vẫn chạy."))submit("vh_moderate",{project,ticket:t.id,verdict:"discarded"});}));
             inbox.append(row);
           }
-          outlook.replaceChildren(method,map,quick,pairs,review,profile,radar,inbox,detail("Phân tích ngoài Javis",sub("Hồ sơ chứa dữ liệu riêng gồm trích đoạn, kết quả, chi phí và câu hỏi. Chỉ lưu ở nơi anh kiểm soát."),dl));
+          outlook.replaceChildren(method,video,map,quick,pairs,review,profile,radar,inbox,detail("Phân tích ngoài Javis",sub("Hồ sơ chứa dữ liệu riêng gồm trích đoạn, kết quả, chi phí và câu hỏi. Chỉ lưu ở nơi anh kiểm soát."),dl));
         }catch(e){if(outlook.isConnected)outlook.replaceChildren(txt(e.message,"bad"));}
       }
       const send=btn("Gửi một lần qua Javis",async()=>{
