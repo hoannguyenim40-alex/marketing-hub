@@ -69,7 +69,7 @@ class _Reader:
         return dict(row) if row else None
 
 
-def radar_rows(v, brain, pid, paths, db):
+def radar_rows(v, brain, pid, paths, db, *, video=False):
     reader = _Reader(db)
     rows = reader.rows(
         """SELECT r.id,r.brain FROM vh_sources s JOIN rd_projects r ON s.ref=r.id
@@ -114,6 +114,14 @@ def radar_rows(v, brain, pid, paths, db):
                 ],
             )
         )
+        if video:
+            # Limit the sample to the same visible Radar cards. Never copy comments.
+            data[-1].update(
+                styles=dict(a["styles"]),
+                sample=[(x["url"], x["observed"]) for x in a["cards"]
+                        if x["match"] and not x["duplicate"]],
+                sources=p["sources"],
+            )
     # One source/video reused in two markets does not represent independent coverage.
     ids = {r["ref"]: r for r in data}
     if len(ids) > 1:
@@ -148,7 +156,7 @@ def topic_context(cfg):
     )
 
 
-def read_snapshot(v, db, brain, pid, paths):
+def read_snapshot(v, db, brain, pid, paths, *, video=False):
     today = date.today().isoformat()
     p = v.project(db, brain, pid)
     cfg = profile(db, brain, p)
@@ -239,7 +247,7 @@ def read_snapshot(v, db, brain, pid, paths):
         running=active,
         pain=dict(pain) if pain else None,
         net=net,
-        radar=radar_rows(v, brain, pid, paths, db),
+        radar=radar_rows(v, brain, pid, paths, db, video=video),
     )
 
 

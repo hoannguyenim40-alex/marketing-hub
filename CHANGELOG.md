@@ -1,5 +1,10 @@
 # Lịch sử phiên bản
 
+## 1.18.0
+
+- Giá trị → Tìm dự án video. Khám phá hoặc kiểm tra theo tên và URL đã gắn, xem tối đa ba chủ đề.
+- Theo dõi, bỏ qua hoặc soạn đề bài để xem trước. Đọc dữ liệu cục bộ, không tự gọi AI hay mở lại kênh đang dừng.
+
 ## 1.17.0
 
 - Bản đồ chiến lược theo dự án, tách phép thử thị trường và đo quy trình. Lưu quyết định và điều kiện xét lại.

@@ -1,6 +1,10 @@
 # Marketing Hub cho Javis OS
 
-## Chiến lược · 1.17.0 thử nghiệm
+## Tìm dự án video · 1.18.0
+
+Mở **Giá trị → chọn dự án → Tìm dự án video**. Chọn Khám phá khi mới biết nhu cầu. Xem [nguồn, điều kiện và cách thử](TIM-DU-AN-VIDEO.md).
+
+## Chiến lược · 1.17.0
 
 Trong **Giá trị**, chọn dự án, mở **Bản đồ chiến lược**. Đọc [sáu phần của quyết định, cách đo và vai trò Javis](CHIEN-LUOC.md). Quyết định được lưu trong sổ dự án. Muốn ghi tệp vào Brain, xem trước và xác nhận riêng.
 

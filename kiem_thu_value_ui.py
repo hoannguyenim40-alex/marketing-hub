@@ -2,6 +2,7 @@
 
 from kiem_thu_rnd import Context, pl, Request, asyncio, json, tempfile, Path
 from playwright.async_api import async_playwright, expect
+import os
 import shutil
 
 
@@ -212,12 +213,14 @@ async def test(temp):
                     has_text="Lợi thế riêng · Asset"
                 )
             ).to_have_count(1)
-            await h.get_by_text(
-                "Chuẩn bị yêu cầu cho agent đang có", exact=True
-            ).click()
-            await h.get_by_placeholder("Chủ đề công khai cần kiểm chứng").fill(
-                "Public product"
-            )
+            video = h.locator("#vhVideo")
+            await video.locator("summary").first.click()
+            await expect(video).to_contain_text("Gắn Nghiên cứu")
+            await video.get_by_text("Thiếu nguồn? Chuẩn bị yêu cầu nghiên cứu").click()
+            await video.get_by_label("Nhóm khách và nhu cầu").fill("Public product")
+            await video.get_by_text("Điền vào phiếu để xem trước").click()
+            await expect(h.get_by_placeholder("Chủ đề công khai cần kiểm chứng")).to_have_value("Public product")
+            assert not requests
             await h.get_by_text("Tạo yêu cầu nghiên cứu", exact=True).click()
             brief = await h.get_by_label("Yêu cầu cần duyệt").input_value()
             assert (
@@ -338,6 +341,33 @@ async def test(temp):
                 await profile.get_by_text("Dùng cho hướng mới", exact=True).count() == 0
             )
             await profile.get_by_text("Duyệt nguồn", exact=True).click()
+            video = h.locator("#vhVideo")
+            await video.locator("summary").first.click()
+            await expect(video.locator("article")).to_have_count(1)
+            await expect(video).to_contain_text("Chưa chọn hướng ưu tiên")
+            await video.get_by_text("Soạn đề bài thử", exact=True).click()
+            await expect(video.locator("pre")).to_contain_text("Chưa quay")
+            assert "PRIVATE" not in await video.locator("pre").inner_text()
+            for screen in (390, 1280):
+                await page.set_viewport_size({"width": screen, "height": 850})
+                await width()
+                if os.environ.get("VIDEO_SCREENSHOTS") == "1":
+                    await video.screenshot(path=f"docs/video-{screen}.png")
+            await video.get_by_text("Giữ theo dõi", exact=True).click()
+            await expect(video).to_contain_text("ĐANG THEO DÕI")
+            await video.get_by_text("Bỏ qua", exact=True).click()
+            await expect(video.locator("article")).to_have_count(0)
+            await video.locator("input[type=checkbox]").check()
+            await video.get_by_text("Khôi phục và theo dõi", exact=True).click()
+            await expect(video).to_contain_text("Đã giữ theo dõi")
+            await video.locator("input[type=checkbox]").uncheck()
+            await video.locator("select").select_option("check")
+            await video.locator("input[placeholder^='Tên sản phẩm']").fill("Public product")
+            await video.get_by_text("Tìm trong dự án", exact=True).click()
+            await expect(video.locator("article")).to_have_count(1)
+            await video.locator("summary").first.click()
+            assert len(requests) == 1
+            print("PASS video discovery, filtered draft, watch, skip, restore, 390 and 1280 px")
             await profile.get_by_text("Dùng cho hướng mới", exact=True).click()
             assert len(requests) == 1
             print(
