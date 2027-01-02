@@ -85,6 +85,10 @@
   #vh #vhToday {border-inline-start:4px solid var(--value-accent);padding:16px}
   #vh #vhToday .vhChoices {display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
   #vh #vhToday .vhChoices button {width:auto;white-space:normal}
+  #vh #vhStrategy .vhGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr))}
+  #vh #vhStrategy .vhGrid strong {color:var(--value-accent)}
+  #vh #vhStrategy .vhCard p {margin:6px 0}
+  #vh #vhStrategy select {width:100%}
   #vh #vhToday p {margin:6px 0}
   #vh .vhSubtle {font-size:13px;color:var(--muted)}
 </style>
@@ -451,7 +455,7 @@ function contentCard(b, d) {
   }
   card.append(el("p", { className: "muted", textContent: `Đã dùng ${b.ai_runs} lượt AI.` })); return card;
 }
-async function startAgain(b) { const d = await act("content_start", { product: b.product, sku: b.sku, variant: b.variant, again: true }); if (d) await later(d); }
+async function startAgain(b) { const d = await act("content_start", { product: b.product, sku: b.sku, variant: b.variant, question:b.question, ref_jp:b.ref_jp, again: true }); if (d) await later(d); }
 let drawn = "";
 // Từ mục Đang chờ bạn: mở đúng chỗ ghi link hoặc ghi số của bài đó, điền sẵn những gì đã biết.
 function openResult(run, direction, post) {
@@ -1167,6 +1171,41 @@ const valueDesk = (() => {
       const save=btn("Tải dữ liệu định hướng JSON",()=>{
         const u=URL.createObjectURL(new Blob([data()],{type:"application/json"}));const a=el("a",{href:u,download:"dinh-huong.json"});a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);
       });
+      const mapBody=el("div",{id:"vhStrategyBody",role:"status"});
+      const map=detail("Bản đồ chiến lược",sub("Xem từng phép thử hoặc đợt đo. Thẻ Hôm nay vẫn theo dõi việc đang chạy. Mở bản đồ không gọi AI."),mapBody);
+      map.id="vhStrategy";
+      let mapRequest=0;
+      async function drawStrategy(selected=""){
+        const ticket=++mapRequest;
+        mapBody.replaceChildren(sub("Đang đọc dữ liệu của dự án…"));
+        try{
+          const report=await api("vh_strategy",{project,selected});
+          if(!map.isConnected||scope!==d?.scope||pid!==project||ticket!==mapRequest)return;
+          const heading=el("div",{className:"vhLead vhCard"},sub(report.kind==="pairs"?"QUY TRÌNH NỘI BỘ":report.kind==="case"?"THỬ NGHIỆM THỊ TRƯỜNG":"ĐỊNH HƯỚNG"),title(report.step));
+          if(report.name)heading.append(txt(report.name+(report.due?" · Hạn "+report.due:""),"","strong"));
+          mapBody.replaceChildren(heading);
+          if(report.options.length>1){
+            const pick=sel("strategySubject","Đối tượng đang xem",[["","Chọn một hướng hoặc đợt đo"],...report.options.map(o=>[o.id,(o.kind==="pairs"?"Quy trình · ":"Thị trường · ")+o.name])],report.selected);
+            pick.querySelector("select").onchange=e=>{
+              if(mapBody.querySelector("form[data-edited]")&&!confirm("Bỏ phần quyết định đang nhập để đổi đối tượng?")){e.target.value=report.selected;return;}
+              drawStrategy(e.target.value);
+            };
+            mapBody.append(pick);
+          }
+          mapBody.append(grid(...report.layers.map((layer,i)=>el("div",{className:"vhCard"},
+              txt((i+1)+" · "+layer.label,"","strong"),...layer.lines.map((line,j)=>j?sub(line):txt(line))))));
+          if(report.saved)mapBody.append(el("div",{className:"vhBox"},title(report.saved.title),txt(report.saved.reason),sub("Xét lại · "+report.saved.next)));
+          if(Object.keys(report.choices).length){
+            const review=form("vh_strategy_review",{project,selected:report.selected,stamp:report.stamp},"Ghi quyết định vào dự án",
+                sel("verdict","Quyết định",[["","Chọn sau khi đối chiếu"],...Object.entries(report.choices)]),
+                area("reason","Bằng chứng chính và lý do","",400),
+                area("next","Khi nào cần xem lại?","",400));
+            review.oninput=()=>{review.dataset.edited="1";};
+            mapBody.append(sub("Lưu một lần vào sổ dự án. Không khởi chạy thử nghiệm, ghi tệp vào Brain hoặc cộng giá trị."),review);
+          }
+        }catch(e){if(map.isConnected&&ticket===mapRequest)mapBody.replaceChildren(txt(e.message,"bad"),btn("Đọc lại bản đồ",()=>drawStrategy()));}
+      }
+      map.ontoggle=()=>{if(map.open&&!mapBody.childElementCount)drawStrategy();};
       const outlook=el("div",{id:"vhOutlook",className:"vhBox"},sub("Đang đối chiếu các nghiên cứu được gắn…"));
       async function drawOutlook(planBox) {
         try{
@@ -1289,7 +1328,7 @@ const valueDesk = (() => {
             row.append(btn("Bỏ phiếu",()=>{if(confirm("Bỏ phiếu và xóa kết quả này khỏi hộp chờ? Tác vụ đã gửi cho Javis có thể vẫn chạy."))submit("vh_moderate",{project,ticket:t.id,verdict:"discarded"});}));
             inbox.append(row);
           }
-          outlook.replaceChildren(method,quick,pairs,review,profile,radar,inbox,detail("Phân tích ngoài Javis",sub("Hồ sơ chứa dữ liệu riêng gồm trích đoạn, kết quả, chi phí và câu hỏi. Chỉ lưu ở nơi anh kiểm soát."),dl));
+          outlook.replaceChildren(method,map,quick,pairs,review,profile,radar,inbox,detail("Phân tích ngoài Javis",sub("Hồ sơ chứa dữ liệu riêng gồm trích đoạn, kết quả, chi phí và câu hỏi. Chỉ lưu ở nơi anh kiểm soát."),dl));
         }catch(e){if(outlook.isConnected)outlook.replaceChildren(txt(e.message,"bad"));}
       }
       const send=btn("Gửi một lần qua Javis",async()=>{

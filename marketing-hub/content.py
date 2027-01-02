@@ -588,7 +588,7 @@ class Content:
     def view(self, r) -> dict:
         r = self.tick(r)
         plan, vids, ev, js = self.plan(r), self.videos(r), self.evidence(r["id"]), self.jobs(r["id"])
-        out = {**{k: r[k] for k in ("id", "product", "sku", "variant", "stage", "note", "ai_runs", "rating", "rating_note", "chosen", "wake")},
+        out = {**{k: r[k] for k in ("id", "product", "sku", "variant", "ref_jp", "stage", "note", "ai_runs", "rating", "rating_note", "chosen", "wake")},
                "need": self.need(r), "working": r["stage"] in AI_STEPS and not self.need(r), "jobs": len(js),
                "waiting_jobs": sum(j["status"] in ("waiting", "running") for j in js), "failed": sorted({f"{j['platform']}: {j['note']}" for j in js if j["status"] == "failed"}),
                "sources": {KIND[k]: n for k in KIND if (n := sum(e["kind"] == k for e in ev.values()))},
@@ -603,42 +603,90 @@ class Content:
         out["question"], out["lessons"] = self.question(r["id"]), self.lessons(r)
         out["bindings"]=self.st.rows("SELECT url,version,direction,hook,published FROM published_posts WHERE run=? ORDER BY published DESC LIMIT 50",(r["id"],))
         out["versions"] = self.st.rows("SELECT version,direction FROM content_scripts WHERE run=? AND passed=1 ORDER BY version DESC",(r["id"],))
-        out["results"] = [{**x, "per_hour": round((x["commission"]-(x["cost"] or 0)) / x["hours"]) if x["commission"] is not None and x["hours"] else None}
+        out["results"] = [{**x, "per_hour": round((x["commission"]-(x["cost"] or 0)) / x["hours"]) if x["commission"] is not None and x["cost"] is not None and x["hours"] else None}
                           for x in self.st.rows("SELECT x.*,w.period,w.cost,w.confirmed FROM content_results x LEFT JOIN result_windows w ON w.result=x.id WHERE x.run=? ORDER BY x.id DESC", (r["id"],))]
         return out
 
     def lessons(self, r):
-        """Bài học để AI lượt sau đọc. Đúng sản phẩm đứng trước, rồi cùng sản phẩm khác mẫu, cuối cùng là sản phẩm khác cùng Brain, có ghi nhãn."""
-        spec = "COALESCE((SELECT text FROM content_evidence WHERE kind='spec' AND run=r.id ORDER BY id DESC LIMIT 1),'') spec"
-        me = self.st.one(f"SELECT r.*,{spec} FROM content_runs r WHERE r.id=?", (r["id"],)) or {**r, "spec": ""}
+        """Limit historical evidence to the same Brain, project binding and question."""
+        # Read membership and observations in one snapshot. Filter before LIMIT so
+        # unrelated questions cannot evict the relevant lesson from the sample.
+        with self.st.db() as db:
+            db.execute("BEGIN")
+            has_links = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vh_sources'"
+            ).fetchone()
+            scope = "NULL"
+            if has_links:
+                scope = "(SELECT project FROM vh_sources s WHERE s.kind='content' AND s.ref=r.id LIMIT 1)"
+            ask = "(SELECT question FROM content_asks WHERE run=r.id)"
+            spec = "COALESCE((SELECT text FROM content_evidence WHERE kind='spec' AND run=r.id ORDER BY id DESC LIMIT 1),'') spec"
+            db.create_function("mh_question", 1, lambda s: _line(s, 200).casefold())
+            me = db.execute(
+                f"SELECT r.*,{spec},{scope} project_id,mh_question({ask}) ask FROM content_runs r WHERE r.id=? AND r.brain=?",
+                (r["id"], r["brain"]),
+            ).fetchone()
+            if not me:
+                return []
+            where = f"r.brain=? AND {scope} IS ? AND mh_question({ask})=?"
+            args = (r["brain"], me["project_id"], me["ask"])
+            rated = db.execute(
+                f"SELECT r.*,{spec} FROM content_runs r WHERE {where} AND r.rating<>'' ORDER BY r.finished DESC LIMIT 60",
+                args,
+            ).fetchall()
+            done = db.execute(
+                f"SELECT x.*,w.period,w.cost,r.product,r.sku,r.variant,{spec} FROM content_results x JOIN result_windows w ON w.result=x.id "
+                f"JOIN content_runs r ON x.run=r.id WHERE {where} AND w.confirmed=1 ORDER BY w.period DESC,x.id DESC LIMIT 200",
+                args,
+            ).fetchall()
 
         def near(x):
             same = _plain(x["product"]) == _plain(me["product"])
-            if same and (x["sku"], x["variant"], x["spec"]) == (me["sku"], me["variant"], me["spec"]):
+            if same and (x["sku"], x["variant"], x["spec"]) == (
+                me["sku"],
+                me["variant"],
+                me["spec"],
+            ):
                 return 0
             return 1 if same or (me["sku"] and x["sku"] == me["sku"]) else 2
 
         def label(x, k):
-            return ("", "[Cùng sản phẩm, khác mã hoặc thông số] ", f"[Từ sản phẩm khác: {x['product']}] ")[k]
+            return (
+                "",
+                "[Cùng sản phẩm, khác mã hoặc thông số] ",
+                f"[Từ sản phẩm khác: {x['product']}] ",
+            )[k]
 
         out, seen, count = [], set(), {}
-        rated = self.st.rows(f"SELECT r.*,{spec} FROM content_runs r WHERE r.brain=? AND r.rating<>'' ORDER BY r.finished DESC LIMIT 60", (r["brain"],))
-        done = self.st.rows(f"SELECT x.*,w.period,w.cost,r.product,r.sku,r.variant,{spec} FROM content_results x JOIN result_windows w ON w.result=x.id "
-                            "JOIN content_runs r ON x.run=r.id WHERE r.brain=? AND w.confirmed=1 ORDER BY w.period DESC,x.id DESC LIMIT 200", (r["brain"],))
         for k in (0, 1, 2):
-            for x in [x for x in rated if near(x) == k][:(4, 2, 2)[k]]:
-                out.append(label(x, k) + ("Dùng được" if x["rating"] == "good" else "Chưa đạt") + " · " + x["rating_note"])
-            for x in done:                               # một bài đăng chỉ lấy lần đo dài ngày nhất
+            for x in [x for x in rated if near(x) == k][: (4, 2, 2)[k]]:
+                out.append(
+                    label(x, k)
+                    + ("Dùng được" if x["rating"] == "good" else "Chưa đạt")
+                    + " · "
+                    + x["rating_note"]
+                )
+            for x in done:  # một bài đăng chỉ lấy lần đo dài ngày nhất
                 key = x["url"] or (x["run"], x["version"], x["hook"])
                 if near(x) != k or key in seen or count.get(k, 0) >= (6, 3, 3)[k]:
                     continue
                 seen.add(key)
                 count[k] = count.get(k, 0) + 1
-                net = (x["commission"] - (x["cost"] or 0)) / x["hours"] if x["commission"] is not None and x["hours"] else None
-                out.append(label(x, k) + f'{x["direction"]} · bản {x["version"]} · {x["period"]} ngày · {x["hook"]} · xem {x["views"]}, nhấp {x["clicks"]}, đơn {x["orders"]}, ròng/giờ {round(net) if net is not None else "chưa biết"}')
+                net = (
+                    (x["commission"] - (x["cost"] or 0)) / x["hours"]
+                    if x["commission"] is not None
+                    and x["cost"] is not None
+                    and x["hours"]
+                    else None
+                )
+                out.append(
+                    label(x, k)
+                    + f"{x['direction']} · bản {x['version']} · {x['period']} ngày · {x['hook']} · xem {x['views']}, nhấp {x['clicks']}, đơn {x['orders']}, ròng/giờ {round(net) if net is not None else 'chưa biết'}"
+                )
         return out
 
     # ---- sau khi đăng: tới kỳ thì nhắc, số đã nhập một lần thì nơi khác lấy lại ----
+
     def question(self, rid) -> str:
         return (self.st.one("SELECT question FROM content_asks WHERE run=?", (rid,)) or {}).get("question", "")
 

@@ -1,5 +1,9 @@
 # Marketing Hub cho Javis OS
 
+## Chiến lược · 1.17.0 thử nghiệm
+
+Trong **Giá trị**, chọn dự án, mở **Bản đồ chiến lược**. Đọc [sáu phần của quyết định, cách đo và vai trò Javis](CHIEN-LUOC.md). Quyết định được lưu trong sổ dự án. Muốn ghi tệp vào Brain, xem trước và xác nhận riêng.
+
 ## Nghiên cứu thị trường · 1.13.0
 
 1. Mở **Nghiên cứu** rồi chọn **Xem mẫu minh họa**. Dữ liệu giả về nghề gốm chỉ tồn tại khi xem. Nút **Đọc lại kho** không mở trang mạng xã hội.

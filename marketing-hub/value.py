@@ -12,9 +12,14 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .radar import norm, number
-from . import direction, outlook, store
+from . import direction, outlook, strategy, store
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS vh_strategy_reviews(
+ brain TEXT,project TEXT,stamp TEXT,note TEXT NOT NULL,verdict TEXT NOT NULL,subject TEXT NOT NULL,
+ PRIMARY KEY(brain,project,stamp));
+CREATE TABLE IF NOT EXISTS vh_pair_context(
+ pair TEXT PRIMARY KEY,context TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS vh_directions(
  id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, body TEXT NOT NULL, created REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS vh_directions_scope ON vh_directions(brain,project,created);
@@ -28,6 +33,7 @@ CREATE TABLE IF NOT EXISTS vh_links(
 CREATE TABLE IF NOT EXISTS vh_sources(
  brain TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL,
  PRIMARY KEY(brain,kind,ref));
+CREATE INDEX IF NOT EXISTS vh_source_ref ON vh_sources(kind,ref);
 CREATE TABLE IF NOT EXISTS vh_notes(
  id TEXT PRIMARY KEY, brain TEXT NOT NULL, project TEXT NOT NULL, kind TEXT NOT NULL,
  title TEXT NOT NULL, reason TEXT NOT NULL, evidence TEXT NOT NULL, next TEXT NOT NULL,
@@ -448,6 +454,7 @@ class Value:
                 and cfg["anchor"]
                 and (
                     cfg["changed"]
+                    or (c.get("anchor") and not outlook.foresight.same_context(c,cfg,project))
                     or c["target"] != cfg["target"]
                     or c["hours"] > cfg["hours"]
                     or c["cost"] > cfg["cap"]
@@ -456,7 +463,7 @@ class Value:
                 decision.update(ready=False, state="Chưa phù hợp với hồ sơ Brain")
                 decision["next"].insert(
                     0,
-                    "Đối chiếu lại thị trường, mục tiêu, trần thời gian và chi phí trong hồ sơ.",
+                    "Đối chiếu lại căn cứ Brain, thị trường, mục tiêu, trần thời gian và chi phí trong hồ sơ.",
                 )
             if not c.get("started") and not ready_today:
                 decision.update(ready=False, state="Tạm ngưng thử mới")
@@ -661,6 +668,89 @@ class Value:
             )
             return {"ok": True, "id": cid}
 
+    def strategy_view(self, raw, pid, selected="", review=None):
+        brain, _, _ = self.scope(raw)
+        today = date.today().isoformat()
+        with self.st.db() as db:
+            db.execute("BEGIN IMMEDIATE" if review is not None else "BEGIN")
+            p = self.project(db, brain, pid)
+            cfg = outlook.profile(db, brain, p)
+            cases = self.directions(db, brain, pid, today)
+            batches = outlook.batches(db, brain, pid)
+            context = outlook.topic_context(cfg)
+            bound = {
+                r[0]
+                for r in db.execute(
+                    """SELECT q.id FROM vh_pairs q JOIN vh_pair_context t ON q.id=t.pair
+                   WHERE q.brain=? AND q.project=? AND t.context=? AND q.void_reason='' """,
+                    (brain, pid, context),
+                )
+            }
+            for batch in batches:
+                batch["matched"] = all(row["id"] in bound for row in batch["rows"])
+            money = self.values(db, brain).get(pid)
+            report = strategy.assess(
+                p,
+                cfg,
+                cases,
+                batches,
+                outlook.available(db, brain, pid),
+                money,
+                today,
+                selected,
+            )
+            # Preserve the pilot's decision key across budget edits. A form,
+            # however, is valid only for the context the reviewer actually saw.
+            decision_key = report["stamp"]
+            report["stamp"] = outlook.foresight.focus_id(
+                decision_key, "review", [p["state"], cfg, money, report["layers"]]
+            )
+            saved = db.execute(
+                """SELECT n.title,n.reason,n.next FROM vh_strategy_reviews s JOIN vh_notes n
+                    ON n.brain=s.brain AND n.project=s.project AND n.id=s.note
+                    WHERE s.brain=? AND s.project=? AND s.stamp=?""",
+                (brain, pid, decision_key),
+            ).fetchone()
+            if saved:
+                report.update(
+                    phase="recorded",
+                    step=strategy.STEPS["recorded"],
+                    choices={},
+                    saved=dict(saved),
+                )
+            if review is None:
+                return report
+            if (
+                not selected
+                or selected != report["selected"]
+                or review.get("stamp") != report["stamp"]
+                or not report["choices"]
+            ):
+                raise ValueError(
+                    "Kết quả chưa đủ, đã thay đổi hoặc đã có quyết định. Tải lại trước khi ghi."
+                )
+            verdict = choice(review, "verdict", report["choices"])
+            note = slug()
+            db.execute(
+                "INSERT INTO vh_notes VALUES(?,?,?,?,?,?,?,?,?)",
+                (
+                    note,
+                    brain,
+                    pid,
+                    "decision",
+                    strategy.VERDICTS[verdict] + " · " + report["name"],
+                    field(review, "reason", 400),
+                    decision_key,
+                    field(review, "next", 400),
+                    time.time(),
+                ),
+            )
+            db.execute(
+                "INSERT INTO vh_strategy_reviews VALUES(?,?,?,?,?,?)",
+                (brain, pid, decision_key, note, verdict, selected),
+            )
+            return {"ok": True, "id": note}
+
     def direction_brief(self, raw, pid):
         brain, _, _ = self.scope(raw)
         with self.st.db() as db:
@@ -821,6 +911,9 @@ class Value:
             "vh_cancel",
         }:
             return self.direction_action(action, b, raw)
+        if action in ("vh_strategy","vh_strategy_review"):
+            return self.strategy_view(raw,field(b,"project",40),field(b,"selected",64,False),
+                      b if action=="vh_strategy_review" else None)
         if action == "vh_opportunities":
             return self.opportunities(raw, field(b, "project", 40))
         if action == "vh_preview":
@@ -1077,6 +1170,9 @@ class Value:
                         now,
                     ),
                 )
+                cfg=outlook.profile(db,brain,self.project(db,brain,pid))
+                if cfg["anchor"] and not cfg["changed"]:
+                    db.execute("INSERT INTO vh_pair_context VALUES(?,?)",(ident,outlook.topic_context(cfg)))
             elif action == "vh_from_post":
                 post = next(
                     (x for x in self.posts(db, brain, paths) if str(x["id"]) == str(b.get("result"))),

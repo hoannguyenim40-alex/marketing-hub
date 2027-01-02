@@ -1,5 +1,12 @@
 # Lịch sử phiên bản
 
+## 1.17.0
+
+- Bản đồ chiến lược theo dự án, tách phép thử thị trường và đo quy trình. Lưu quyết định và điều kiện xét lại.
+- Javis có thể đọc bước kiểm tra qua mkt_value, view=strategy. Lọc bài học nội dung theo câu hỏi và liên kết dự án.
+
+- Từ chối quyết định từ màn hình cũ sau khi đổi giới hạn hoặc số liệu. Cảnh báo khi doanh thu chưa bù chi phí dù tính cả khoản tránh chi thì giá trị ròng không âm.
+
 ## 1.16.1
 
 - Radar báo thay đổi số video có cùng câu hỏi, kể cả khi tỷ lệ xem giữ nguyên. Kiểm tra mốc cũ trước khi đánh dấu đã xem.
